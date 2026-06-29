@@ -2,7 +2,7 @@
 
 > **Your edge lives on your machine.**
 >
-> A local-first, Hyperliquid-exclusive trade analytics dashboard with cinematic HUD styling and optional local AI coaching.
+> A local-first, Hyperliquid-exclusive trade analytics dashboard with futuristic HUD styling and optional local AI coaching.
 
 [![Local-First](https://img.shields.io/badge/local--first-✓-00d4aa)](.) [![Hyperliquid](https://img.shields.io/badge/hyperliquid-only-00a8cc)](.) [![License: MIT](https://img.shields.io/badge/license-MIT-00d4aa)](./LICENSE) [![React](https://img.shields.io/badge/react-18-00a8cc)](.) [![Ollama](https://img.shields.io/badge/ollama-optional-00d4aa)](.)
 
