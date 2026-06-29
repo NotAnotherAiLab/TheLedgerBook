@@ -12,10 +12,8 @@ import { loadApiKey, saveApiKey } from '@/ai/modelCatalog';
 function HydrateStore() {
   useEffect(() => {
     void (async () => {
-      // Restore persisted safe settings
       const persisted = await loadPersistedSettings();
       if (persisted) {
-        // Restore AI provider config
         const aiStore = useAiStore.getState();
         aiStore.setProviderConfig({
           baseUrl: persisted.providerBaseUrl,
@@ -24,41 +22,24 @@ function HydrateStore() {
         if (persisted.selectedProvider) {
           aiStore.setSelectedProvider(persisted.selectedProvider as Parameters<typeof aiStore.setSelectedProvider>[0]);
         }
-
-        // Restore app settings
         useAppSettingsStore.getState().setResponseDepth(persisted.responseDepth);
         useAppSettingsStore.getState().setFullContext(persisted.useFullContext);
 
-        // Restore API key based on persistence mode
-        const keyMode = persisted.keyPersistenceMode as 'memory' | 'session' | 'device' ?? 'memory';
+        const keyMode = (persisted.keyPersistenceMode as 'memory' | 'session' | 'device') ?? 'memory';
         useAppSettingsStore.getState().setKeyPersistenceMode(keyMode);
-
-        if (keyMode === 'session' || keyMode === 'device') {
+        if (keyMode !== 'memory') {
           const savedKey = loadApiKey(keyMode, persisted.selectedProvider, persisted.providerBaseUrl);
-          if (savedKey) {
-            aiStore.setProviderConfig({ apiKey: savedKey });
-          }
+          if (savedKey) aiStore.setProviderConfig({ apiKey: savedKey });
         }
-
-        // Restore UI settings
         useSettingsStore.getState().setGlowIntensity(persisted.glowIntensity);
         useSettingsStore.getState().setRValue(persisted.rValue);
       }
-
-      // Load workspace data from IndexedDB
       const tradeStore = useTradeStore.getState();
       await tradeStore.loadFromDB();
-
-      // Restore workspace metadata
       const meta = await loadWorkspaceMeta();
-      if (meta) {
-        tradeStore.setWorkspaceMeta?.(meta);
-      }
-
-      // Auto-test connection after restore
+      if (meta) tradeStore.setWorkspaceMeta?.(meta);
       const aiStore = useAiStore.getState();
       if (aiStore.selectedProvider === 'ollama' || aiStore.providerConfig.apiKey) {
-        // Don't await — let it run in background
         void aiStore.testConnection();
       }
     })();
@@ -66,21 +47,27 @@ function HydrateStore() {
   return null;
 }
 
-// ─── Auto-test AI connection on provider config changes ───
+// ─── Quiet background AI health check ───
 function AutoTestConnection() {
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
+    let debounceTimer: ReturnType<typeof setTimeout>;
+    let periodicTimer: ReturnType<typeof setInterval>;
+
     const unsub = useAiStore.subscribe(() => {
       const s = useAiStore.getState();
       if (s.isLoading) return;
-      // Debounce: only test after 800ms of no changes
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        void s.testConnection();
-      }, 800);
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => void s.quietBackgroundCheck(), 2000);
     });
+
+    periodicTimer = setInterval(() => {
+      const s = useAiStore.getState();
+      if (s.selectedProvider && !s.isLoading) void s.quietBackgroundCheck();
+    }, 60000);
+
     return () => {
-      clearTimeout(timer);
+      clearTimeout(debounceTimer);
+      clearInterval(periodicTimer);
       unsub();
     };
   }, []);
@@ -104,8 +91,6 @@ function AutoSaveSettings() {
         rValue: ui.rValue,
         keyPersistenceMode: app.keyPersistenceMode,
       });
-
-      // Auto-save API key if mode allows it
       const kpm = app.keyPersistenceMode;
       if (kpm !== 'memory' && ai.providerConfig.apiKey) {
         saveApiKey(ai.providerConfig.apiKey, kpm, ai.selectedProvider, ai.providerConfig.baseUrl);

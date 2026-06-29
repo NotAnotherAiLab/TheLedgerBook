@@ -62,6 +62,7 @@ interface AiStore {
   chatMessages: AiChatMessage[];
   currentPage: string;
   isLoading: boolean;
+  lastCheckTime: number;
   error: string | null;
 
   setSelectedProvider: (provider: AiProviderType) => void;
@@ -74,6 +75,7 @@ interface AiStore {
   setCurrentPage: (page: string) => void;
   clearChat: () => void;
   regenerateSessionCommentary: (sessionId: string) => Promise<void>;
+  quietBackgroundCheck: () => Promise<void>;
 }
 
 function getConfig(state: AiStore): GenericProviderConfig {
@@ -104,6 +106,7 @@ export const useAiStore = create<AiStore>((set, get) => ({
   chatMessages: [],
   currentPage: 'AI Coach',
   isLoading: false,
+  lastCheckTime: 0,
   error: null,
 
   setSelectedProvider: (provider) =>
@@ -140,6 +143,39 @@ export const useAiStore = create<AiStore>((set, get) => ({
       }
     } catch (err) {
       set({ isConnected: false, isLoading: false, connectionError: err instanceof Error ? err.message : 'Connection failed' });
+    }
+  },
+
+  quietBackgroundCheck: async () => {
+    const state = get();
+    // 60-second minimum between checks
+    if (Date.now() - state.lastCheckTime < 60000) return;
+
+    const config = getConfig(state);
+    const provider = getProvider(state.selectedProvider);
+
+    // Skip if provider needs key but none loaded
+    if (state.selectedProvider !== 'ollama' && !config.apiKey) return;
+
+    set({ lastCheckTime: Date.now() });
+    try {
+      const result = await provider.testConnection(config);
+      set({
+        isConnected: result.ok,
+        availableModels: result.models,
+        connectionError: result.error ?? (result.ok ? null : 'Connection failed'),
+      });
+      if (state.selectedProvider === 'ollama') {
+        useTradeStore.getState().updateSettings({
+          ollamaConfig: { ...useTradeStore.getState().settings.ollamaConfig, isConnected: result.ok },
+        });
+      }
+    } catch (err) {
+      set({
+        isConnected: false,
+        lastCheckTime: Date.now(),
+        connectionError: err instanceof Error ? err.message : 'Connection failed',
+      });
     }
   },
 
