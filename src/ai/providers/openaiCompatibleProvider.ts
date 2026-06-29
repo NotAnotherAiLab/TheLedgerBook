@@ -1,4 +1,4 @@
-import type { AiProvider, AiProviderConfig, AiProviderCapabilities } from './types';
+import type { AiProvider, GenericProviderConfig, AiProviderCapabilities } from './types';
 
 export const openaiCompatibleProvider: AiProvider = {
   type: 'openai-compatible',
@@ -7,7 +7,7 @@ export const openaiCompatibleProvider: AiProvider = {
     return { chat: true, generate: true, modelsList: true };
   },
 
-  async testConnection(config: AiProviderConfig) {
+  async testConnection(config: GenericProviderConfig) {
     if (!config.apiKey) {
       return { ok: false, models: [], error: 'API key required' };
     }
@@ -78,7 +78,7 @@ export const openaiCompatibleProvider: AiProvider = {
     }
   },
 
-  async generate(config: AiProviderConfig, prompt: string, system?: string) {
+  async generate(config: GenericProviderConfig, prompt: string, system?: string) {
     const messages: { role: string; content: string }[] = [];
     if (system) messages.push({ role: 'system', content: system });
     messages.push({ role: 'user', content: prompt });
@@ -90,7 +90,7 @@ export const openaiCompatibleProvider: AiProvider = {
   },
 
   async chat(
-    config: AiProviderConfig,
+    config: GenericProviderConfig,
     messages: { role: 'system' | 'user' | 'assistant'; content: string }[],
   ) {
     if (!config.apiKey) {

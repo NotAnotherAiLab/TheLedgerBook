@@ -1,42 +1,36 @@
 export { ollamaProvider } from './ollamaProvider';
 export { openaiCompatibleProvider } from './openaiCompatibleProvider';
-export type {
-  AiProviderType,
-  AiProviderConfig,
-  AiProviderCapabilities,
-  AiProvider,
+export { anthropicProvider } from './anthropicProvider';
+export {
+  PROVIDER_PRESETS,
+  type AiProviderType,
+  type ProviderPreset,
+  type PresetDefinition,
+  type AiProviderCapabilities,
+  type AiProvider,
+  type GenericProviderConfig,
 } from './types';
 
 import { ollamaProvider } from './ollamaProvider';
 import { openaiCompatibleProvider } from './openaiCompatibleProvider';
-import type { AiProvider, AiProviderType } from './types';
+import { anthropicProvider } from './anthropicProvider';
+import { PROVIDER_PRESETS, type AiProviderType, type AiProvider, type PresetDefinition } from './types';
 
 const providers: Record<AiProviderType, AiProvider> = {
   ollama: ollamaProvider,
   'openai-compatible': openaiCompatibleProvider,
+  anthropic: anthropicProvider,
 };
 
 export function getProvider(type: AiProviderType): AiProvider {
   return providers[type] ?? ollamaProvider;
 }
 
-export function getDefaultProviderConfig(
-  type: AiProviderType,
-): import('./types').AiProviderConfig {
-  if (type === 'ollama') {
-    return {
-      type: 'ollama',
-      name: 'Ollama (Local)',
-      baseUrl: 'http://localhost:11434',
-      model: 'llama3',
-      enabled: true,
-    };
-  }
-  return {
-    type: 'openai-compatible',
-    name: 'Custom',
-    baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-4o-mini',
-    enabled: false,
-  };
+export function getPreset(preset: string): PresetDefinition {
+  return (
+    PROVIDER_PRESETS[preset as keyof typeof PROVIDER_PRESETS] ??
+    PROVIDER_PRESETS.custom
+  );
 }
+
+export const ALL_PRESETS = PROVIDER_PRESETS;

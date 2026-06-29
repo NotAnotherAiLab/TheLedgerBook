@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { getProvider, getDefaultProviderConfig } from '@/ai/providers';
-import type { AiProviderType, AiProviderConfig } from '@/ai/providers/types';
+import { getProvider, getPreset } from '@/ai/providers';
+import type { AiProviderType, GenericProviderConfig } from '@/ai/providers/types';
 import {
   buildSessionCommentaryPrompt,
   buildDailySummaryPrompt,
@@ -25,7 +25,7 @@ export interface AiChatMessage {
 interface AiStore {
   // Provider
   selectedProvider: AiProviderType;
-  providerConfig: AiProviderConfig;
+  providerConfig: GenericProviderConfig;
 
   // Connection
   isConnected: boolean;
@@ -46,7 +46,7 @@ interface AiStore {
 
   // Actions
   setSelectedProvider: (provider: AiProviderType) => void;
-  setProviderConfig: (partial: Partial<AiProviderConfig>) => void;
+  setProviderConfig: (partial: Partial<GenericProviderConfig>) => void;
   testConnection: () => Promise<void>;
   generateSessionCommentary: (sessionId: string) => Promise<void>;
   generateDailySummary: (day: string) => Promise<void>;
@@ -56,7 +56,7 @@ interface AiStore {
   regenerateSessionCommentary: (sessionId: string) => Promise<void>;
 }
 
-function getConfig(state: AiStore): AiProviderConfig {
+function getConfig(state: AiStore): GenericProviderConfig {
   const tradeSettings = useTradeStore.getState().settings;
   return {
     ...state.providerConfig,
@@ -72,7 +72,7 @@ function getConfig(state: AiStore): AiProviderConfig {
 
 export const useAiStore = create<AiStore>((set, get) => ({
   selectedProvider: 'ollama',
-  providerConfig: getDefaultProviderConfig('ollama'),
+  providerConfig: getPreset('ollama'),
   isConnected: false,
   availableModels: [],
   connectionError: null,
@@ -86,7 +86,7 @@ export const useAiStore = create<AiStore>((set, get) => ({
   setSelectedProvider: (provider) => {
     set({
       selectedProvider: provider,
-      providerConfig: getDefaultProviderConfig(provider),
+      providerConfig: getPreset(provider),
       isConnected: false,
       availableModels: [],
       connectionError: null,
