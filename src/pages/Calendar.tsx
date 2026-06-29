@@ -4,12 +4,19 @@ import { formatCurrency, formatPercent } from '@/utils/formatters';
 import PageHeader from '@/components/common/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
 import Tag from '@/components/common/Tag';
+import { useAiStore } from '@/store/useAiStore';
+import AiGenerateButton from '@/components/ai/AiGenerateButton';
 
 export default function Calendar() {
   const dailyStats = useTradeStore((s) => s.dailyStats);
   const selectedDay = useTradeStore((s) => s.selectedDay);
   const setSelectedDay = useTradeStore((s) => s.setSelectedDay);
   const getSessionsForDay = useTradeStore((s) => s.getSessionsForDay);
+
+  const aiDailySummaries = useAiStore((s) => s.dailySummaries);
+  const aiIsLoading = useAiStore((s) => s.isLoading);
+  const aiIsConnected = useAiStore((s) => s.isConnected);
+  const generateDailySummary = useAiStore((s) => s.generateDailySummary);
 
   const dayData = useMemo(() => {
     if (!selectedDay) return null;
@@ -183,6 +190,25 @@ export default function Calendar() {
                   </div>
                 </div>
               )}
+
+              {/* AI Daily Summary */}
+              <div style={{ marginBottom: 'var(--space-4)', borderTop: '1px solid var(--border-panel)', paddingTop: 'var(--space-3)' }}>
+                {selectedDay && aiDailySummaries[selectedDay] ? (
+                  <div>
+                    <span className="text-muted" style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em' }}>AI Day Review</span>
+                    <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 'var(--space-1)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+                      {aiDailySummaries[selectedDay]}
+                    </p>
+                  </div>
+                ) : (
+                  <AiGenerateButton
+                    onClick={() => selectedDay && void generateDailySummary(selectedDay)}
+                    isLoading={aiIsLoading}
+                    isOffline={!aiIsConnected}
+                    label="Generate AI Day Review"
+                  />
+                )}
+              </div>
 
               {/* Sessions list */}
               <div>

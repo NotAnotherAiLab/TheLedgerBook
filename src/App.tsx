@@ -1,12 +1,12 @@
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import Shell from '@/components/hud/Shell';
-import ComingSoon from '@/components/hud/ComingSoon';
 import Dashboard from '@/pages/Dashboard';
 import Settings from '@/pages/Settings';
 import Assets from '@/pages/Assets';
 import Journal from '@/pages/Journal';
 import Calendar from '@/pages/Calendar';
 import Performance from '@/pages/Performance';
+import AICoach from '@/pages/AICoach';
 
 export default function App() {
   return (
@@ -19,7 +19,7 @@ export default function App() {
           <Route path="/journal" element={<Journal />} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/performance" element={<Performance />} />
-          <Route path="/ai" element={<ComingSoon page="AI Coach" />} />
+          <Route path="/ai" element={<AICoach />} />
         </Routes>
       </Shell>
     </HashRouter>

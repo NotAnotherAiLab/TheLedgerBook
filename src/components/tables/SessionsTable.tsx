@@ -19,6 +19,8 @@ import {
 } from '@/utils/formatters';
 import Tag from '@/components/common/Tag';
 import EmptyState from '@/components/common/EmptyState';
+import { useAiStore } from '@/store/useAiStore';
+import AiGenerateButton from '@/components/ai/AiGenerateButton';
 
 interface SessionsTableProps {
   sessions: TradeSession[];
@@ -34,6 +36,11 @@ export default function SessionsTable({
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const aiCommentary = useAiStore((s) => s.sessionCommentary);
+  const aiIsLoading = useAiStore((s) => s.isLoading);
+  const aiIsConnected = useAiStore((s) => s.isConnected);
+  const generateCommentary = useAiStore((s) => s.generateSessionCommentary);
 
   const toggleExpand = (id: string) => {
     setExpanded((prev) => {
@@ -396,6 +403,24 @@ export default function SessionsTable({
                               ))}
                             </tbody>
                           </table>
+                          {/* AI Commentary */}
+                          <div style={{ marginTop: 'var(--space-4)', borderTop: '1px solid var(--border-panel)', paddingTop: 'var(--space-3)' }}>
+                            {aiCommentary[session.sessionId] ? (
+                              <div>
+                                <span className="text-muted" style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em' }}>AI Commentary</span>
+                                <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 'var(--space-1)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+                                  {aiCommentary[session.sessionId]}
+                                </p>
+                              </div>
+                            ) : (
+                              <AiGenerateButton
+                                onClick={() => void generateCommentary(session.sessionId)}
+                                isLoading={aiIsLoading}
+                                isOffline={!aiIsConnected}
+                                label="Generate AI Commentary"
+                              />
+                            )}
+                          </div>
                         </div>
                       </td>
                     </tr>

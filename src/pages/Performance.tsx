@@ -17,6 +17,8 @@ import { formatCurrency, formatDuration, formatPercent } from '@/utils/formatter
 import PageHeader from '@/components/common/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
 import Tag from '@/components/common/Tag';
+import { useAiStore } from '@/store/useAiStore';
+import AiGenerateButton from '@/components/ai/AiGenerateButton';
 import TimeOfDayHeatmap from '@/components/charts/TimeOfDayHeatmap';
 import HoldTimeScatter from '@/components/charts/HoldTimeScatter';
 import StreakAnalysisChart from '@/components/charts/StreakAnalysisChart';
@@ -119,6 +121,12 @@ export default function Performance() {
   }
 
   const topPatterns = patternAlerts.slice(0, 5);
+
+  // AI
+  const aiPatternNarrative = useAiStore((s) => s.patternNarrative);
+  const aiIsLoading = useAiStore((s) => s.isLoading);
+  const aiIsConnected = useAiStore((s) => s.isConnected);
+  const generatePatternNarrative = useAiStore((s) => s.generatePatternNarrative);
 
   return (
     <div className="animate-panel-enter">
@@ -291,6 +299,26 @@ export default function Performance() {
             )}
           </div>
         </div>
+
+        {/* AI Pattern Narrative */}
+        {aiPatternNarrative && (
+          <div style={{ marginTop: 'var(--space-3)', padding: 'var(--space-3)', background: 'var(--bg-surface)', borderRadius: 'var(--radius-sm)', borderLeft: '3px solid var(--accent-ai)' }}>
+            <span className="text-muted" style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent-ai)' }}>AI Analysis</span>
+            <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 'var(--space-1)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+              {aiPatternNarrative}
+            </p>
+          </div>
+        )}
+        {!aiPatternNarrative && topPatterns.length > 0 && (
+          <div style={{ marginTop: 'var(--space-3)' }}>
+            <AiGenerateButton
+              onClick={() => void generatePatternNarrative()}
+              isLoading={aiIsLoading}
+              isOffline={!aiIsConnected}
+              label="Explain Patterns with AI"
+            />
+          </div>
+        )}
       </div>
 
       {/* Row 2: Hold Time + Size vs PnL */}
