@@ -1,0 +1,48 @@
+# Secrets / environment
+.env
+.env.local
+.env.*.local
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build output
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# OS
+Thumbs.db
+
+# Vite
+.vite/
+
+# Test coverage
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+
+# IndexedDB exports (user data backups)
+*.db
+*.sqlite
+
+# Local config overrides
+.local/
+
+# Logs
+*.log
+
+# Hermes artifacts (if using Hermes in repo)
+.hermes/logs/
+.hermes/output/
