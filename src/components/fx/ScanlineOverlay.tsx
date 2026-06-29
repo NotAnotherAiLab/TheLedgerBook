@@ -5,7 +5,7 @@ interface ScanlineOverlayProps {
 }
 
 export default function ScanlineOverlay({
-  opacity = 0.03,
+  opacity = 0.05,
   speed = 8,
   density = 4,
 }: ScanlineOverlayProps) {
