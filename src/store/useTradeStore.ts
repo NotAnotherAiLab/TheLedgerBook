@@ -4,14 +4,25 @@ import type {
   TradeSession,
   PortfolioMetrics,
   AssetStats,
+  DailyStats,
   AppSettings,
   PatternAlert,
 } from '@/types';
 import { DEFAULT_SETTINGS, EMPTY_METRICS } from '@/types';
 import { parseHyperliquidCSV, getUniqueAssets } from '@/engine/parser';
 import { buildSessions } from '@/engine/aggregator';
-import { computePortfolioMetrics, computeAssetStats } from '@/engine/metrics';
-import { saveTrades, saveSessions, clearAllData, getAllTrades, getAllSessions } from '@/db/queries';
+import {
+  computePortfolioMetrics,
+  computeAssetStats,
+  computeDailyStats,
+} from '@/engine/metrics';
+import {
+  saveTrades,
+  saveSessions,
+  clearAllData,
+  getAllTrades,
+  getAllSessions,
+} from '@/db/queries';
 
 interface TradeStore {
   // Data
@@ -19,9 +30,11 @@ interface TradeStore {
   sessions: TradeSession[];
   metrics: PortfolioMetrics;
   assetStats: Record<string, AssetStats>;
+  dailyStats: DailyStats[];
 
   // UI state
   selectedAssets: string[];
+  selectedDay: string | null;
   dateRangeStart: Date | null;
   dateRangeEnd: Date | null;
   isLoading: boolean;
@@ -38,8 +51,18 @@ interface TradeStore {
   loadFromDB: () => Promise<void>;
   clearAllData: () => Promise<void>;
   setSelectedAssets: (assets: string[]) => void;
+  setSelectedDay: (day: string | null) => void;
   setDateRange: (start: Date | null, end: Date | null) => void;
   updateSettings: (partial: Partial<AppSettings>) => void;
+
+  // Derived helpers
+  getFilteredSessions: (
+    asset?: string,
+    side?: 'long' | 'short',
+    outcome?: 'win' | 'loss',
+  ) => TradeSession[];
+  getAssetStats: (asset: string) => AssetStats | null;
+  getSessionsForDay: (day: string) => TradeSession[];
 }
 
 export const useTradeStore = create<TradeStore>((set, get) => ({
@@ -47,7 +70,9 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
   sessions: [],
   metrics: EMPTY_METRICS,
   assetStats: {},
+  dailyStats: [],
   selectedAssets: [],
+  selectedDay: null,
   dateRangeStart: null,
   dateRangeEnd: null,
   isLoading: false,
@@ -61,6 +86,7 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
       const trades = await parseHyperliquidCSV(file);
       const sessions = buildSessions(trades);
       const metrics = computePortfolioMetrics(sessions);
+      const dailyStats = computeDailyStats(sessions);
 
       // Per-asset stats
       const assetStats: Record<string, AssetStats> = {};
@@ -76,7 +102,6 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
         s.rMultiple = rValue > 0 ? s.netPnl / rValue : 0;
       }
 
-      // Persist to IndexedDB
       await saveTrades(trades);
       await saveSessions(sessions);
 
@@ -85,6 +110,7 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
         sessions,
         metrics,
         assetStats,
+        dailyStats,
         isLoading: false,
         lastImportedAt: new Date(),
       });
@@ -100,16 +126,17 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
       const sessions = await getAllSessions();
       if (trades.length > 0) {
         const metrics = computePortfolioMetrics(sessions);
+        const dailyStats = computeDailyStats(sessions);
         const assetStats: Record<string, AssetStats> = {};
         const assets = getUniqueAssets(trades);
         for (const asset of assets) {
           const assetSessions = sessions.filter((s) => s.asset === asset);
           assetStats[asset] = computeAssetStats(assetSessions, asset);
         }
-        set({ trades, sessions, metrics, assetStats });
+        set({ trades, sessions, metrics, assetStats, dailyStats });
       }
     } catch {
-      // DB might be empty — that's OK
+      // DB might be empty
     }
   },
 
@@ -120,18 +147,38 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
       sessions: [],
       metrics: EMPTY_METRICS,
       assetStats: {},
+      dailyStats: [],
       lastImportedAt: null,
       patternAlerts: [],
+      selectedDay: null,
     });
   },
 
   setSelectedAssets: (assets) => set({ selectedAssets: assets }),
-
-  setDateRange: (start, end) =>
-    set({ dateRangeStart: start, dateRangeEnd: end }),
-
+  setSelectedDay: (day) => set({ selectedDay: day }),
+  setDateRange: (start, end) => set({ dateRangeStart: start, dateRangeEnd: end }),
   updateSettings: (partial) =>
-    set((state) => ({
-      settings: { ...state.settings, ...partial },
-    })),
+    set((state) => ({ settings: { ...state.settings, ...partial } })),
+
+  getFilteredSessions: (asset, side, outcome) => {
+    const { sessions } = get();
+    let filtered = [...sessions];
+
+    if (asset) filtered = filtered.filter((s) => s.asset === asset);
+    if (side) filtered = filtered.filter((s) => s.side === side);
+    if (outcome === 'win') filtered = filtered.filter((s) => s.netPnl > 0);
+    if (outcome === 'loss') filtered = filtered.filter((s) => s.netPnl < 0);
+
+    return filtered;
+  },
+
+  getAssetStats: (asset) => {
+    return get().assetStats[asset] ?? null;
+  },
+
+  getSessionsForDay: (day) => {
+    return get().sessions.filter(
+      (s) => s.openTime.toISOString().slice(0, 10) === day,
+    );
+  },
 }));

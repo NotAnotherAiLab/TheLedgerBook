@@ -3,6 +3,9 @@ import Shell from '@/components/hud/Shell';
 import ComingSoon from '@/components/hud/ComingSoon';
 import Dashboard from '@/pages/Dashboard';
 import Settings from '@/pages/Settings';
+import Assets from '@/pages/Assets';
+import Journal from '@/pages/Journal';
+import Calendar from '@/pages/Calendar';
 
 export default function App() {
   return (
@@ -11,21 +14,12 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/assets" element={<Assets />} />
+          <Route path="/journal" element={<Journal />} />
+          <Route path="/calendar" element={<Calendar />} />
           <Route
             path="/performance"
             element={<ComingSoon page="Performance Analytics" />}
-          />
-          <Route
-            path="/assets"
-            element={<ComingSoon page="Asset Breakdown" />}
-          />
-          <Route
-            path="/journal"
-            element={<ComingSoon page="Trade Journal" />}
-          />
-          <Route
-            path="/calendar"
-            element={<ComingSoon page="Calendar" />}
           />
           <Route path="/ai" element={<ComingSoon page="AI Coach" />} />
         </Routes>
