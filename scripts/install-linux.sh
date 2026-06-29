@@ -18,6 +18,9 @@ fi
 echo "[*] Installing dependencies..."
 npm install
 
+# Set up git hooks for auto-changelog
+git config core.hooksPath .githooks 2>/dev/null || true
+
 echo
 echo "  Setup complete."
 echo

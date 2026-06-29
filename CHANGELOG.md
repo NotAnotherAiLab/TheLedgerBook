@@ -4,7 +4,16 @@ All notable changes to TheLedgerBook will be documented in this file.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Changed
+- Add auto-changelog script and post-commit hook for main branch
+
+### Fixed
+- Correct PnL calculation, position tracking, and raw fill handling
+
 ## [1.0.0] — 2026-06-29
+
 
 ### Added
 - Hyperliquid CSV import with automatic session reconstruction

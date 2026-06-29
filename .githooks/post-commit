@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# post-commit hook — auto-update CHANGELOG.md when committing to main
+#
+# Only runs on the main branch. Runs update-changelog.sh and stages any
+# resulting changes so they're included in the next commit/push.
+#
+# We intentionally do NOT amend to avoid infinite post-commit loops.
+
+set -euo pipefail
+
+# Re-entry guard — prevent infinite recursion if we ever amend
+if [[ -n "${_HERMES_CHANGELOG_RUNNING:-}" ]]; then
+  exit 0
+fi
+
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+
+# Only run on main
+if [[ "$BRANCH" != "main" ]]; then
+  exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+SCRIPT="$REPO_ROOT/scripts/update-changelog.sh"
+
+if [[ ! -x "$SCRIPT" ]]; then
+  echo "⚠ update-changelog.sh not found or not executable — skipping"
+  exit 0
+fi
+
+# Run the changelog update
+if "$SCRIPT"; then
+  # Stage the changelog so it's included in the next commit
+  git add CHANGELOG.md
+  echo "✓ CHANGELOG.md auto-updated and staged for next commit"
+else
+  EXIT_CODE=$?
+  if [[ $EXIT_CODE -eq 2 ]]; then
+    # Exit code 2 = no changes needed (normal)
+    exit 0
+  fi
+  echo "⚠ update-changelog.sh failed with exit code $EXIT_CODE"
+fi
