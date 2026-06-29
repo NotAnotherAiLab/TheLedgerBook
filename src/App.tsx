@@ -6,6 +6,7 @@ import Settings from '@/pages/Settings';
 import Assets from '@/pages/Assets';
 import Journal from '@/pages/Journal';
 import Calendar from '@/pages/Calendar';
+import Performance from '@/pages/Performance';
 
 export default function App() {
   return (
@@ -17,10 +18,7 @@ export default function App() {
           <Route path="/assets" element={<Assets />} />
           <Route path="/journal" element={<Journal />} />
           <Route path="/calendar" element={<Calendar />} />
-          <Route
-            path="/performance"
-            element={<ComingSoon page="Performance Analytics" />}
-          />
+          <Route path="/performance" element={<Performance />} />
           <Route path="/ai" element={<ComingSoon page="AI Coach" />} />
         </Routes>
       </Shell>
