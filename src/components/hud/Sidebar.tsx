@@ -11,6 +11,8 @@ import {
 import { useAiStore } from '@/store/useAiStore';
 import { computeAiStatus, AI_STATUS_LABELS } from '@/ai/modelCatalog';
 import { PROVIDER_PRESETS } from '@/ai/providers';
+import LedgerWordmark from '@/components/branding/LedgerWordmark';
+import AiCoreGlyph from '@/components/branding/AiCoreGlyph';
 
 function getRequiresKey(providerType: string): boolean {
   const preset = Object.values(PROVIDER_PRESETS).find(
@@ -64,26 +66,8 @@ export default function Sidebar() {
       }}
     >
       {/* Logo */}
-      <div style={{ padding: 'var(--space-5) var(--space-4)' }}>
-        <svg width="40" height="24" viewBox="0 0 40 24" fill="none">
-          <rect x="1" y="1" width="16" height="22" rx="2" stroke="var(--accent-primary)" strokeWidth="1.5" fill="none" />
-          <text x="4" y="16" fill="var(--accent-primary)" fontFamily="var(--font-display)" fontSize="12" fontWeight="700">T</text>
-          <rect x="22" y="1" width="8" height="22" rx="1" stroke="var(--accent-primary)" strokeWidth="1.5" fill="none" />
-          <rect x="33" y="1" width="6" height="22" rx="1" stroke="var(--accent-secondary)" strokeWidth="1.5" fill="none" />
-          <text x="24" y="16" fill="var(--accent-secondary)" fontFamily="var(--font-display)" fontSize="8" fontWeight="700">LB</text>
-        </svg>
-        <span
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 11,
-            fontWeight: 600,
-            color: 'var(--accent-primary)',
-            letterSpacing: '0.1em',
-            marginLeft: 8,
-          }}
-        >
-          LEDGER
-        </span>
+      <div style={{ padding: 'var(--space-5) var(--space-4) var(--space-3)' }}>
+        <LedgerWordmark />
       </div>
 
       {/* Nav items */}
@@ -115,6 +99,11 @@ export default function Sidebar() {
           </NavLink>
         ))}
       </nav>
+
+      {/* Core glyph */}
+      <div style={{ padding: 'var(--space-2) var(--space-4) 0' }}>
+        <AiCoreGlyph status={status} />
+      </div>
 
       {/* AI status */}
       <div

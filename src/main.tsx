@@ -54,7 +54,35 @@ function HydrateStore() {
       if (meta) {
         tradeStore.setWorkspaceMeta?.(meta);
       }
+
+      // Auto-test connection after restore
+      const aiStore = useAiStore.getState();
+      if (aiStore.selectedProvider === 'ollama' || aiStore.providerConfig.apiKey) {
+        // Don't await — let it run in background
+        void aiStore.testConnection();
+      }
     })();
+  }, []);
+  return null;
+}
+
+// ─── Auto-test AI connection on provider config changes ───
+function AutoTestConnection() {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const unsub = useAiStore.subscribe(() => {
+      const s = useAiStore.getState();
+      if (s.isLoading) return;
+      // Debounce: only test after 800ms of no changes
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void s.testConnection();
+      }, 800);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsub();
+    };
   }, []);
   return null;
 }
@@ -94,6 +122,7 @@ if (!root) throw new Error('Root element not found');
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <HydrateStore />
+    <AutoTestConnection />
     <AutoSaveSettings />
     <App />
   </React.StrictMode>,
