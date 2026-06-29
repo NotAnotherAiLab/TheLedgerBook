@@ -21,6 +21,9 @@ import Tag from '@/components/common/Tag';
 import EmptyState from '@/components/common/EmptyState';
 import { useAiStore } from '@/store/useAiStore';
 import AiGenerateButton from '@/components/ai/AiGenerateButton';
+import { saveSessionAnnotation, getSessionAnnotation } from '@/db/queries';
+import { useEffect } from 'react';
+import type { SessionAnnotation } from '@/types';
 
 interface SessionsTableProps {
   sessions: TradeSession[];
@@ -28,6 +31,72 @@ interface SessionsTableProps {
 }
 
 const columnHelper = createColumnHelper<TradeSession>();
+
+const COMMON_TAGS = ['FOMO', 'Revenge', 'A+ Setup', 'Chop', 'Trend Day', 'Overheld', 'Scalp', 'Swing', 'News'];
+
+function TagEditor({ sessionId }: { sessionId: string }) {
+  const [notes, setNotes] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    void getSessionAnnotation(sessionId).then((a) => {
+      if (a) { setTags(a.tags); setNotes(a.notes); }
+    });
+  }, [sessionId]);
+
+  const handleSave = () => {
+    const annotation: SessionAnnotation = { sessionId, tags, notes, updatedAt: new Date().toISOString() };
+    void saveSessionAnnotation(annotation);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  const toggleTag = (tag: string) => {
+    setTags((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]);
+  };
+
+  const addCustomTag = () => {
+    const t = tagInput.trim().toUpperCase();
+    if (t && !tags.includes(t)) setTags((prev) => [...prev, t]);
+    setTagInput('');
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
+        <span className="text-muted" style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Tags</span>
+        <button className="hud-btn-ghost" onClick={handleSave} style={{ fontSize: 10, color: saved ? 'var(--color-profit)' : undefined }}>
+          {saved ? '✓ Saved' : 'Save'}
+        </button>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 'var(--space-2)' }}>
+        {COMMON_TAGS.map((tag) => (
+          <button key={tag} onClick={() => toggleTag(tag)}
+            style={{
+              padding: '1px 6px', fontSize: 9, fontFamily: 'var(--font-ui)', fontWeight: 600, letterSpacing: '0.06em',
+              textTransform: 'uppercase', cursor: 'pointer',
+              border: `1px solid ${tags.includes(tag) ? 'var(--accent-primary)' : 'var(--border-panel)'}`,
+              borderRadius: 'var(--radius-sm)',
+              background: tags.includes(tag) ? 'var(--accent-primary-glow)' : 'transparent',
+              color: tags.includes(tag) ? 'var(--accent-primary)' : 'var(--text-dim)',
+            }}
+          >
+            {tag}
+          </button>
+        ))}
+        <input type="text" value={tagInput} onChange={(e) => setTagInput(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && addCustomTag()} placeholder="+ tag"
+          style={{ width: 60, padding: '1px 4px', fontSize: 9, fontFamily: 'var(--font-ui)', background: 'var(--bg-surface)',
+            border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', outline: 'none' }} />
+      </div>
+      <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Session notes..." rows={2}
+        style={{ width: '100%', padding: 'var(--space-2)', fontSize: 11, fontFamily: 'var(--font-ui)', background: 'var(--bg-surface)',
+          border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', outline: 'none', resize: 'vertical' }} />
+    </div>
+  );
+}
 
 export default function SessionsTable({
   sessions,
@@ -403,6 +472,10 @@ export default function SessionsTable({
                               ))}
                             </tbody>
                           </table>
+                          {/* Tags & Notes */}
+                          <div style={{ marginTop: 'var(--space-4)', borderTop: '1px solid var(--border-panel)', paddingTop: 'var(--space-3)' }}>
+                            <TagEditor sessionId={session.sessionId} />
+                          </div>
                           {/* AI Commentary */}
                           <div style={{ marginTop: 'var(--space-4)', borderTop: '1px solid var(--border-panel)', paddingTop: 'var(--space-3)' }}>
                             {aiCommentary[session.sessionId] ? (

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useTradeStore } from '@/store/useTradeStore';
+import { exportSessionsToCsv, exportTradesToCsv } from '@/utils/csvExport';
 import PageHeader from '@/components/common/PageHeader';
 import SessionsTable from '@/components/tables/SessionsTable';
 import RawTradesTable from '@/components/tables/RawTradesTable';
@@ -55,6 +56,22 @@ export default function Journal() {
       <PageHeader
         title="Trade Journal"
         description="All sessions with full fidelity"
+        rightSlot={
+          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+            <button className="hud-btn-ghost" onClick={() => {
+              const f = sessions.filter((s) => {
+                if (filterAsset) return s.asset === filterAsset;
+                return true;
+              });
+              exportSessionsToCsv(f);
+            }} style={{ fontSize: 11 }}>
+              ⬇ Sessions CSV
+            </button>
+            <button className="hud-btn-ghost" onClick={() => exportTradesToCsv(trades)} style={{ fontSize: 11 }}>
+              ⬇ Trades CSV
+            </button>
+          </div>
+        }
       />
 
       {/* Filter toolbar */}

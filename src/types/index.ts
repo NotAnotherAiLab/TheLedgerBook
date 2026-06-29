@@ -155,6 +155,15 @@ export interface AppSettings {
   watchedFolderPath: string | null;
 }
 
+// ─── Session Annotations ───
+
+export interface SessionAnnotation {
+  sessionId: string;
+  tags: string[];
+  notes: string;
+  updatedAt: string;
+}
+
 // ─── Default settings ───
 
 export const DEFAULT_SETTINGS: AppSettings = {
