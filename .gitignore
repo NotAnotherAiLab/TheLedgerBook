@@ -46,3 +46,4 @@ coverage/
 # Hermes artifacts (if using Hermes in repo)
 .hermes/logs/
 .hermes/output/
+data/

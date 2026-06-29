@@ -1,0 +1,14 @@
+{
+  "fileName": "./data/hyperliquid-trade-history.csv",
+  "rowCount": 272,
+  "parsedTradeCount": 272,
+  "sessionCount": 70,
+  "assetCount": 9,
+  "openSessionCount": 29,
+  "warningCount": 0,
+  "invalidTimestampCount": 0,
+  "missingFieldCount": 0,
+  "firstTradeTime": "2026-06-16T11:34:14.000Z",
+  "lastTradeTime": "2026-06-29T07:52:58.000Z",
+  "conclusion": "pass"
+}

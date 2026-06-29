@@ -1,43 +1,57 @@
 import Papa from 'papaparse';
 import type { TradeRecord, TradeDirection } from '@/types';
 
-interface RawHLRow {
-  time: string;
-  coin: string;
-  side: string;
-  px: string;
-  sz: string;
-  notional: string;
-  fee: string;
-  closedPnl: string;
-  dir: string;
-  hash: string;
-  crossed: string;
-  startPosition: string;
+// Raw row supports both schema variants:
+// Full schema: time,coin,side,px,sz,notional,fee,closedPnl,dir,hash,crossed,startPosition
+// Compact schema: time,coin,dir,px,sz,ntl,fee,closedPnl
+type RawRow = Record<string, string>;
+
+function getField(row: RawRow, ...names: string[]): string {
+  for (const name of names) {
+    const val = row[name];
+    if (val !== undefined) return val;
+  }
+  return '';
 }
 
-function generateId(row: RawHLRow, index: number): string {
-  if (row.hash && row.hash.length > 0) {
-    return row.hash;
-  }
-  const ts = new Date(row.time).getTime();
-  if (!isNaN(ts)) {
-    return `${row.coin}-${ts}-${index}`;
-  }
-  return `${row.coin}-${index}-${crypto.randomUUID().slice(0, 8)}`;
+function generateId(row: RawRow, index: number, asset: string, timestamp: Date): string {
+  const hash = getField(row, 'hash');
+  if (hash) return hash;
+  const ts = timestamp.getTime();
+  if (!isNaN(ts)) return `${asset}-${ts}-${index}`;
+  return `${asset}-${index}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
 function parseDate(raw: string): Date | null {
-  // Try Unix timestamp (milliseconds)
+  if (!raw || !raw.trim()) return null;
+
+  // Format: "M/D/YYYY - HH:MM:SS" (Hyperliquid export)
+  const hlMatch = raw.match(
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2}):(\d{2}):(\d{2})$/,
+  );
+  if (hlMatch) {
+    const [, month, day, year, hour, min, sec] = hlMatch;
+    const d = new Date(
+      parseInt(year!),
+      parseInt(month!) - 1,
+      parseInt(day!),
+      parseInt(hour!),
+      parseInt(min!),
+      parseInt(sec!),
+    );
+    if (!isNaN(d.getTime())) return d;
+  }
+
+  // Unix timestamp (milliseconds)
   const num = Number(raw);
-  if (!isNaN(num) && num > 0) {
+  if (!isNaN(num) && num > 1_000_000_000) {
     return new Date(num);
   }
-  // Try ISO string
+
+  // ISO string
   const d = new Date(raw);
-  if (!isNaN(d.getTime())) {
-    return d;
-  }
+  if (!isNaN(d.getTime())) return d;
+
   return null;
 }
 
@@ -46,53 +60,119 @@ function parseFloatSafe(raw: string): number {
   return isNaN(n) ? 0 : n;
 }
 
-function normalizeSide(raw: string): 'buy' | 'sell' {
-  const s = raw.trim().toUpperCase();
-  if (s === 'B' || s === 'BUY') return 'buy';
+function normalizeSide(dir: string, rawSide: string): 'buy' | 'sell' {
+  // Use explicit side column first
+  if (rawSide) {
+    const s = rawSide.trim().toUpperCase();
+    if (s === 'B' || s === 'BUY') return 'buy';
+    if (s === 'S' || s === 'SELL') return 'sell';
+  }
+  // Derive from direction
+  const lower = dir.toLowerCase();
+  if (
+    lower === 'buy' ||
+    lower.includes('long') ||
+    lower === 'short > long'
+  ) {
+    return 'buy';
+  }
   return 'sell';
 }
 
 function normalizeDirection(raw: string): TradeDirection {
-  const d = raw.trim();
-  // Map common abbreviations
-  const lower = d.toLowerCase();
-  if (lower === 'open long' || lower === 'ol' || lower === 'open_long') return 'Open Long';
-  if (lower === 'close long' || lower === 'cl' || lower === 'close_long') return 'Close Long';
-  if (lower === 'open short' || lower === 'os' || lower === 'open_short') return 'Open Short';
-  if (lower === 'close short' || lower === 'cs' || lower === 'close_short') return 'Close Short';
-  // Fallback to original
-  return d as TradeDirection;
+  const lower = raw.trim().toLowerCase();
+
+  // Explicit directional
+  if (lower === 'open long' || lower === 'ol' || lower === 'open_long')
+    return 'Open Long';
+  if (lower === 'close long' || lower === 'cl' || lower === 'close_long')
+    return 'Close Long';
+  if (lower === 'open short' || lower === 'os' || lower === 'open_short')
+    return 'Open Short';
+  if (lower === 'close short' || lower === 'cs' || lower === 'close_short')
+    return 'Close Short';
+
+  // Simple Buy/Sell from Hyperliquid export
+  // Buy = opening long, Sell = closing long (default interpretation)
+  if (lower === 'buy') return 'Open Long';
+  if (lower === 'sell') return 'Close Long';
+
+  // Position flip marker
+  if (lower === 'short > long') return 'Close Short';
+
+  // Fallback
+  return raw.trim() as TradeDirection;
+}
+
+function normalizeAsset(raw: string): string {
+  let asset = raw.trim();
+  if (!asset) return '';
+
+  // Strip /USDC suffix
+  asset = asset.replace(/\/USDC$/i, '');
+
+  // Strip (xyz) and similar suffixes
+  asset = asset.replace(/\s*\([^)]*\)\s*/g, '').trim();
+
+  // Normalize common names
+  asset = asset.replace(/^S&P500$/i, 'SPX');
+
+  return asset || raw.trim();
 }
 
 export function parseHyperliquidCSV(file: File): Promise<TradeRecord[]> {
   return new Promise((resolve, reject) => {
-    Papa.parse<RawHLRow>(file, {
+    Papa.parse<RawRow>(file, {
       header: true,
       skipEmptyLines: true,
       dynamicTyping: false,
       complete(results) {
         try {
+          const fieldNames = results.meta.fields ?? [];
+          const hasNotionalCol = fieldNames.some(
+            (f) => f.toLowerCase() === 'notional',
+          );
+
           const trades: TradeRecord[] = [];
 
           for (let i = 0; i < results.data.length; i++) {
-            const row = results.data[i] as RawHLRow;
+            const row = results.data[i]!;
 
-            const timestamp = parseDate(row.time);
-            if (!timestamp) continue; // Skip invalid rows
+            const timestamp = parseDate(getField(row, 'time'));
+            if (!timestamp) continue;
 
-            const asset = (row.coin || '').trim();
+            const rawAsset = getField(row, 'coin');
+            const asset = normalizeAsset(rawAsset);
             if (!asset) continue;
 
-            const side = normalizeSide(row.side);
-            const price = parseFloatSafe(row.px);
-            const size = parseFloatSafe(row.sz);
-            const notional = parseFloatSafe(row.notional) || price * size;
-            const fee = parseFloatSafe(row.fee);
-            const closedPnl = parseFloatSafe(row.closedPnl);
-            const direction = normalizeDirection(row.dir);
-            const txHash = (row.hash || '').trim();
-            const crossed = row.crossed?.toLowerCase() === 'true';
-            const startPosition = parseFloatSafe(row.startPosition);
+            const rawDir = getField(row, 'dir');
+            const direction = normalizeDirection(rawDir);
+
+            const rawSide = getField(row, 'side');
+            const side = normalizeSide(rawDir, rawSide);
+
+            const price = parseFloatSafe(getField(row, 'px'));
+            const size = parseFloatSafe(getField(row, 'sz'));
+
+            // notional: try 'notional' then 'ntl'
+            const notionalRaw = hasNotionalCol
+              ? getField(row, 'notional')
+              : getField(row, 'ntl', 'notional');
+            const notional =
+              parseFloatSafe(notionalRaw) || price * size;
+
+            const fee = parseFloatSafe(getField(row, 'fee'));
+            const closedPnl = parseFloatSafe(
+              getField(row, 'closedPnl', 'closedpnl'),
+            );
+
+            const txHash = getField(row, 'hash');
+            const crossedRaw = getField(row, 'crossed');
+            const crossed =
+              crossedRaw?.toLowerCase() === 'true';
+            const startPosition = parseFloatSafe(
+              getField(row, 'startPosition', 'startposition'),
+            );
 
             const isOpening = direction.includes('Open');
             const isClosing = direction.includes('Close');
@@ -101,7 +181,7 @@ export function parseHyperliquidCSV(file: File): Promise<TradeRecord[]> {
             const netPnl = closedPnl - Math.abs(fee);
 
             trades.push({
-              id: generateId(row, i),
+              id: generateId(row, i, asset, timestamp),
               timestamp,
               asset,
               side,
@@ -122,8 +202,9 @@ export function parseHyperliquidCSV(file: File): Promise<TradeRecord[]> {
             });
           }
 
-          // Sort by timestamp ascending
-          trades.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+          trades.sort(
+            (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
+          );
 
           resolve(trades);
         } catch (err) {
