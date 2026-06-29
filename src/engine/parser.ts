@@ -147,6 +147,9 @@ export function parseHyperliquidCSV(file: File): Promise<TradeRecord[]> {
 
             const rawDir = getField(row, 'dir');
             const direction = normalizeDirection(rawDir);
+            const isRawFill =
+              rawDir.toLowerCase() === 'buy' ||
+              rawDir.toLowerCase() === 'sell';
 
             const rawSide = getField(row, 'side');
             const side = normalizeSide(rawDir, rawSide);
@@ -178,7 +181,8 @@ export function parseHyperliquidCSV(file: File): Promise<TradeRecord[]> {
             const isClosing = direction.includes('Close');
             const isLong = direction.includes('Long');
             const isShort = direction.includes('Short');
-            const netPnl = closedPnl - Math.abs(fee);
+            // closedPnl from Hyperliquid CSV already includes fees — don't subtract again
+            const netPnl = closedPnl;
 
             trades.push({
               id: generateId(row, i, asset, timestamp),
@@ -199,6 +203,7 @@ export function parseHyperliquidCSV(file: File): Promise<TradeRecord[]> {
               isLong,
               isShort,
               netPnl,
+              isRawFill,
             });
           }
 

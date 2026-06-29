@@ -32,6 +32,8 @@ export interface TradeRecord {
   isLong: boolean;
   isShort: boolean;
   netPnl: number;
+  /** True for raw Buy/Sell fills — execution detail already captured by position-format Open/Close trades */
+  isRawFill: boolean;
 }
 
 // ─── Reconstructed Trade Session ───

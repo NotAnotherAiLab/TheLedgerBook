@@ -60,9 +60,10 @@ export function buildSessions(trades: TradeRecord[]): TradeSession[] {
       }
       const closePrice = exitSize > 0 ? exitNotional / exitSize : lastTrade.price;
 
-      const grossPnl = sessionTrades.reduce((sum, t) => sum + t.closedPnl, 0);
+      // closedPnl from Hyperliquid CSV already includes fees — sum is net PnL
+      const netPnl = sessionTrades.reduce((sum, t) => sum + t.closedPnl, 0);
       const totalFees = sessionTrades.reduce((sum, t) => sum + Math.abs(t.fee), 0);
-      const netPnl = grossPnl - totalFees;
+      const grossPnl = netPnl + totalFees; // reconstruct gross by adding fees back
 
       const openTime = sessionOpenTime ?? firstTrade.timestamp;
       const closeTime = runningPosition === 0 ? lastTrade.timestamp : null;
@@ -106,8 +107,13 @@ export function buildSessions(trades: TradeRecord[]): TradeSession[] {
     };
 
     for (const trade of assetTrades) {
+      // Skip raw Buy/Sell fills — execution detail already captured by position-format trades
+      if (trade.isRawFill) continue;
+
       const prevPosition = runningPosition;
-      runningPosition += trade.isOpening ? trade.size : -trade.size;
+      // Long: Open adds, Close subtracts.  Short: Open subtracts, Close adds.
+      const delta = trade.isLong ? trade.size : -trade.size;
+      runningPosition += trade.isOpening ? delta : -delta;
 
       if (sessionTrades.length === 0) {
         // Start new session
