@@ -38,7 +38,7 @@ export interface GenericProviderConfig {
   baseUrl: string;
   model: string;
   apiKey?: string;
-  // Ollama-specific
+  name?: string;
   endpoint?: string;
 }
 

@@ -26,6 +26,9 @@ export default function AICoach() {
   const generatePatternNarrative = useAiStore((s) => s.generatePatternNarrative);
   const sendChatMessage = useAiStore((s) => s.sendChatMessage);
   const clearChat = useAiStore((s) => s.clearChat);
+  const aiError = useAiStore((s) => s.error);
+  const providerConfig = useAiStore((s) => s.providerConfig);
+  const selectedProvider = useAiStore((s) => s.selectedProvider);
 
   const depth = useAppSettingsStore((s) => s.responseDepth);
   const fullContext = useAppSettingsStore((s) => s.useFullContext);
@@ -212,6 +215,11 @@ export default function AICoach() {
           useFullContext={fullContext}
           onDepthChange={setDepth}
           onFullContextChange={setFullContext}
+          error={aiError}
+          providerName={settings.ollamaConfig.isConnected || isConnected ? (providerConfig.name ?? selectedProvider) : selectedProvider}
+          modelName={selectedProvider === 'ollama' ? settings.ollamaConfig.model : providerConfig.model}
+          keyLoaded={!!providerConfig.apiKey}
+          onGoToSettings={() => window.location.hash = '#/settings'}
         />
         {chatMessages.length > 0 && (
           <div style={{ padding: 'var(--space-2) var(--space-3)', borderTop: '1px solid var(--border-panel)' }}>
