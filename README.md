@@ -8,7 +8,6 @@
 
 <p align="center">
   <img src="docs/assets/ledger-wordmark.svg" alt="TheLedgerBook" height="52" />
-  <img src="docs/assets/ai-core-glyph.svg" alt="AI Core" height="52" />
 </p>
 
 ---
