@@ -6,6 +6,11 @@
 
 [![Local-First](https://img.shields.io/badge/local--first-✓-00d4aa)](.) [![Hyperliquid](https://img.shields.io/badge/hyperliquid-only-00a8cc)](.) [![License: MIT](https://img.shields.io/badge/license-MIT-00d4aa)](./LICENSE) [![React](https://img.shields.io/badge/react-18-00a8cc)](.) [![Ollama](https://img.shields.io/badge/ollama-optional-00d4aa)](.)
 
+<p align="center">
+  <img src="docs/assets/ledger-wordmark.svg" alt="TheLedgerBook" height="52" />
+  <img src="docs/assets/ai-core-glyph.svg" alt="AI Core" height="52" />
+</p>
+
 ---
 
 ## What It Does
