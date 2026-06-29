@@ -227,6 +227,22 @@ Want something sooner? Open an issue.
 
 ---
 
+## How This Was Built
+
+TheLedgerBook was built using a **spec-first AI workflow** inspired by Software 3.0 thinking — where prompts and specifications act as a key part of the program definition.
+
+1. **Define the product in Markdown** — architecture docs, data models, UI design system, and feature specs were written before any code.
+2. **Hand the spec to an AI coding agent** — each phase was executed by Hermes against a detailed prompt, with the docs as source of truth.
+3. **Iterate visually and functionally** — human review, browser debugging, and taste-driven refinement shaped the result.
+4. **Harden for release** — secret audit, privacy docs, install scripts, and public README polish.
+5. **Publish** — a local-first Hyperliquid dashboard, built in record time at very low API cost.
+
+The human defined the direction. The AI accelerated the implementation. Together they produced a stable, privacy-respecting, production-quality tool — for a few USD in API credits.
+
+*This repo is also an example of what disciplined spec-first AI software building looks like in practice.*
+
+---
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
