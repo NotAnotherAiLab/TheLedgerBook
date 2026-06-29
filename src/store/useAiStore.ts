@@ -5,6 +5,7 @@ import {
   buildSessionCommentaryPrompt,
   buildDailySummaryPrompt,
   buildPatternExplanationPrompt,
+  buildModeSystemPrompt,
 } from '@/ai/prompts';
 import {
   serializeSessionForAi,
@@ -20,30 +21,42 @@ export interface AiChatMessage {
   timestamp: string;
 }
 
+export type ResponseDepth = 'compact' | 'standard' | 'deep';
+
+
+function getResponseDepth(): ResponseDepth {
+  const depth = useAppSettingsStore.getState().responseDepth;
+  return depth;
+}
+
+export const useAppSettingsStore = create<{
+  responseDepth: ResponseDepth;
+  useFullContext: boolean;
+  setResponseDepth: (d: ResponseDepth) => void;
+  setFullContext: (v: boolean) => void;
+}>((set) => ({
+  responseDepth: 'standard',
+  useFullContext: false,
+  setResponseDepth: (d) => set({ responseDepth: d }),
+  setFullContext: (v) => set({ useFullContext: v }),
+}));
+
+// ─── Main AI Store ───
+
 interface AiStore {
-  // Provider
   selectedProvider: AiProviderType;
   providerConfig: GenericProviderConfig;
-
-  // Connection
   isConnected: boolean;
   availableModels: string[];
   connectionError: string | null;
-
-  // Generated content
   sessionCommentary: Record<string, string>;
   dailySummaries: Record<string, string>;
   patternNarrative: string | null;
-
-  // Chat
   chatMessages: AiChatMessage[];
   currentPage: string;
-
-  // State
   isLoading: boolean;
   error: string | null;
 
-  // Actions
   setSelectedProvider: (provider: AiProviderType) => void;
   setProviderConfig: (partial: Partial<GenericProviderConfig>) => void;
   testConnection: () => Promise<void>;
@@ -60,7 +73,6 @@ function getConfig(state: AiStore): GenericProviderConfig {
   const tradeSettings = useTradeStore.getState().settings;
   return {
     ...state.providerConfig,
-    // Sync base URL and model from trade settings for ollama
     ...(state.selectedProvider === 'ollama'
       ? {
           baseUrl: tradeSettings.ollamaConfig.endpoint,
@@ -72,7 +84,10 @@ function getConfig(state: AiStore): GenericProviderConfig {
 
 export const useAiStore = create<AiStore>((set, get) => ({
   selectedProvider: 'ollama',
-  providerConfig: getPreset('ollama'),
+  providerConfig: (() => {
+    const p = getPreset('ollama');
+    return { baseUrl: p.baseUrl, model: p.model, apiKey: undefined };
+  })(),
   isConnected: false,
   availableModels: [],
   connectionError: null,
@@ -84,28 +99,22 @@ export const useAiStore = create<AiStore>((set, get) => ({
   isLoading: false,
   error: null,
 
-  setSelectedProvider: (provider) => {
+  setSelectedProvider: (provider) =>
     set({
       selectedProvider: provider,
-      providerConfig: getPreset(provider),
       isConnected: false,
       availableModels: [],
       connectionError: null,
-    });
-  },
+    }),
 
   setProviderConfig: (partial) =>
-    set((s) => ({
-      providerConfig: { ...s.providerConfig, ...partial },
-    })),
+    set((s) => ({ providerConfig: { ...s.providerConfig, ...partial } })),
 
   testConnection: async () => {
     const state = get();
     const config = getConfig(state);
     const provider = getProvider(state.selectedProvider);
-
     set({ isLoading: true, connectionError: null });
-
     try {
       const result = await provider.testConnection(config);
       set({
@@ -114,8 +123,6 @@ export const useAiStore = create<AiStore>((set, get) => ({
         isLoading: false,
         connectionError: result.error ?? (result.ok ? null : 'Connection failed'),
       });
-
-      // Sync ollama connection state
       if (state.selectedProvider === 'ollama') {
         useTradeStore.getState().updateSettings({
           ollamaConfig: {
@@ -125,11 +132,7 @@ export const useAiStore = create<AiStore>((set, get) => ({
         });
       }
     } catch (err) {
-      set({
-        isConnected: false,
-        isLoading: false,
-        connectionError: err instanceof Error ? err.message : 'Connection failed',
-      });
+      set({ isConnected: false, isLoading: false, connectionError: err instanceof Error ? err.message : 'Connection failed' });
     }
   },
 
@@ -137,25 +140,16 @@ export const useAiStore = create<AiStore>((set, get) => ({
     const state = get();
     const config = getConfig(state);
     const provider = getProvider(state.selectedProvider);
-
     const tradeStore = useTradeStore.getState();
     const session = tradeStore.sessions.find((s) => s.sessionId === sessionId);
     if (!session) return;
-
     set({ isLoading: true, error: null });
-
     try {
-      const chronological = tradeStore.sessions
-        .filter((s) => s.closeTime !== null)
-        .sort((a, b) => a.openTime.getTime() - b.openTime.getTime());
+      const chronological = tradeStore.sessions.filter((s) => s.closeTime !== null).sort((a, b) => a.openTime.getTime() - b.openTime.getTime());
       const idx = chronological.findIndex((s) => s.sessionId === sessionId);
       const prev = idx > 0 ? chronological[idx - 1] : null;
-      const priorResult = prev
-        ? `${prev.netPnl >= 0 ? 'Won' : 'Lost'} ${prev.netPnl >= 0 ? '+' : ''}$${prev.netPnl.toFixed(2)}`
-        : 'No prior session';
-
-      let streak = 0;
-      let streakType: 'win' | 'loss' | 'none' = 'none';
+      const priorResult = prev ? `${prev.netPnl >= 0 ? 'Won' : 'Lost'} ${prev.netPnl >= 0 ? '+' : ''}$${prev.netPnl.toFixed(2)}` : 'No prior session';
+      let streak = 0; let streakType: 'win' | 'loss' | 'none' = 'none';
       for (let i = idx - 1; i >= 0; i--) {
         const s = chronological[i]!;
         const r: 'win' | 'loss' = s.netPnl >= 0 ? 'win' : 'loss';
@@ -164,15 +158,10 @@ export const useAiStore = create<AiStore>((set, get) => ({
         else break;
       }
       const streakStr = streak > 0 ? `${streak} ${streakType}${streak > 1 ? 's' : ''}` : 'no streak';
-
       const input = serializeSessionForAi(session, priorResult, streakStr);
       const prompt = buildSessionCommentaryPrompt(input);
       const response = await provider.generate(config, prompt);
-
-      set((s) => ({
-        sessionCommentary: { ...s.sessionCommentary, [sessionId]: response },
-        isLoading: false,
-      }));
+      set((s) => ({ sessionCommentary: { ...s.sessionCommentary, [sessionId]: response }, isLoading: false }));
     } catch (err) {
       set({ isLoading: false, error: err instanceof Error ? err.message : 'Generation failed' });
     }
@@ -182,23 +171,16 @@ export const useAiStore = create<AiStore>((set, get) => ({
     const state = get();
     const config = getConfig(state);
     const provider = getProvider(state.selectedProvider);
-
     const tradeStore = useTradeStore.getState();
     const stats = tradeStore.dailyStats.find((d) => d.date === day);
     if (!stats) return;
-
     set({ isLoading: true, error: null });
-
     try {
       const daySessions = tradeStore.getSessionsForDay(day);
       const input = serializeDailyStatsForAi(stats, daySessions);
       const prompt = buildDailySummaryPrompt(input);
       const response = await provider.generate(config, prompt);
-
-      set((s) => ({
-        dailySummaries: { ...s.dailySummaries, [day]: response },
-        isLoading: false,
-      }));
+      set((s) => ({ dailySummaries: { ...s.dailySummaries, [day]: response }, isLoading: false }));
     } catch (err) {
       set({ isLoading: false, error: err instanceof Error ? err.message : 'Generation failed' });
     }
@@ -208,18 +190,11 @@ export const useAiStore = create<AiStore>((set, get) => ({
     const state = get();
     const config = getConfig(state);
     const provider = getProvider(state.selectedProvider);
-
     const tradeStore = useTradeStore.getState();
     const { detectPatterns } = await import('@/engine/patterns');
     const patterns = detectPatterns(tradeStore.sessions);
-
-    if (patterns.length === 0) {
-      set({ patternNarrative: 'No significant patterns detected.' });
-      return;
-    }
-
+    if (patterns.length === 0) { set({ patternNarrative: 'No significant patterns detected.' }); return; }
     set({ isLoading: true, error: null });
-
     try {
       const input = serializePatternsForAi(patterns, tradeStore.metrics);
       const prompt = buildPatternExplanationPrompt(input);
@@ -234,87 +209,58 @@ export const useAiStore = create<AiStore>((set, get) => ({
     const state = get();
     const config = getConfig(state);
     const provider = getProvider(state.selectedProvider);
-
     const tradeStore = useTradeStore.getState();
+    const depth = getResponseDepth();
 
-    const userMsg: AiChatMessage = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: message,
-      timestamp: new Date().toISOString(),
-    };
-
-    set((s) => ({
-      chatMessages: [...s.chatMessages, userMsg],
-      isLoading: true,
-      error: null,
-    }));
+    const userMsg: AiChatMessage = { id: crypto.randomUUID(), role: 'user', content: message, timestamp: new Date().toISOString() };
+    set((s) => ({ chatMessages: [...s.chatMessages, userMsg], isLoading: true, error: null }));
 
     try {
       const { detectPatterns } = await import('@/engine/patterns');
       const { classifyQuery } = await import('@/ai/classifier');
       const { buildGlobalContext, buildDashboardContext, buildAppStructureContext } = await import('@/ai/contextAssembler');
-      const { buildModeSystemPrompt } = await import('@/ai/prompts');
 
       const patterns = detectPatterns(tradeStore.sessions);
       const classification = classifyQuery(message, state.currentPage);
 
-      // Build rich context
-      const globalCtx = buildGlobalContext(
-        tradeStore.metrics,
-        tradeStore.assetStats,
-        patterns,
-        tradeStore.sessions,
-      );
-
-      // Page-specific context
+      const globalCtx = buildGlobalContext(tradeStore.metrics, tradeStore.assetStats, patterns, tradeStore.sessions);
       const pageCtx = buildDashboardContext(tradeStore.metrics, tradeStore.sessions, patterns);
+
+      const depthInstruction = depth === 'deep'
+        ? '\n\nRESPONSE DEPTH: DEEP. Provide thorough analysis with evidence, concrete recommendations, and structured output. Use full paragraphs. Cite specific numbers.'
+        : depth === 'compact'
+          ? '\n\nRESPONSE DEPTH: COMPACT. Be concise. One key insight, one actionable item. Keep it brief.'
+          : '\n\nRESPONSE DEPTH: STANDARD. Balanced analysis. Provide reasoning with evidence.';
 
       const systemPrompt = buildModeSystemPrompt({
         mode: classification.mode,
         globalContext: globalCtx,
-        pageContext: pageCtx,
+        pageContext: pageCtx + depthInstruction,
         appStructure: classification.mode === 'dashboard-ux-advisor' ? buildAppStructureContext() : undefined,
-      });
+      }) + '\n\nFORMAT YOUR RESPONSE CLEARLY. Use line breaks between sections. Do not return a single compressed paragraph. Structure your output for readability.';
 
-      // Compact chat memory (last 3 exchanges)
       const recentMemory = state.chatMessages.slice(-6);
       const memoryBlock = recentMemory.length > 0
-        ? `Previous conversation:\n${recentMemory.map((m) => `${m.role}: ${m.content.slice(0, 200)}`).join('\n')}`
+        ? `Previous conversation:\n${recentMemory.map((m) => `${m.role}: ${m.content.slice(0, 300)}`).join('\n')}`
         : '';
 
       const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
         { role: 'system', content: systemPrompt },
       ];
-
-      if (memoryBlock) {
-        messages.push({ role: 'user', content: memoryBlock });
-      }
-
+      if (memoryBlock) messages.push({ role: 'user', content: memoryBlock });
       messages.push({ role: 'user', content: message });
 
       const response = await provider.chat(config, messages);
 
-      const assistantMsg: AiChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: response,
-        timestamp: new Date().toISOString(),
-      };
-
-      set((s) => ({
-        chatMessages: [...s.chatMessages, assistantMsg],
-        isLoading: false,
-      }));
+      const assistantMsg: AiChatMessage = { id: crypto.randomUUID(), role: 'assistant', content: response, timestamp: new Date().toISOString() };
+      set((s) => ({ chatMessages: [...s.chatMessages, assistantMsg], isLoading: false }));
     } catch (err) {
       set({ isLoading: false, error: err instanceof Error ? err.message : 'Chat failed' });
     }
   },
 
+  setCurrentPage: (page) => set({ currentPage: page }),
   clearChat: () => set({ chatMessages: [] }),
-
-  setCurrentPage: (page: string) => set({ currentPage: page }),
-
   regenerateSessionCommentary: async (sessionId: string) => {
     const { [sessionId]: _, ...rest } = get().sessionCommentary;
     set({ sessionCommentary: rest });
