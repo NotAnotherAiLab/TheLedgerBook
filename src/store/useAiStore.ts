@@ -5,13 +5,11 @@ import {
   buildSessionCommentaryPrompt,
   buildDailySummaryPrompt,
   buildPatternExplanationPrompt,
-  buildAiChatPrompt,
 } from '@/ai/prompts';
 import {
   serializeSessionForAi,
   serializeDailyStatsForAi,
   serializePatternsForAi,
-  serializeChatContext,
 } from '@/ai/serializers';
 import { useTradeStore } from './useTradeStore';
 
@@ -39,6 +37,7 @@ interface AiStore {
 
   // Chat
   chatMessages: AiChatMessage[];
+  currentPage: string;
 
   // State
   isLoading: boolean;
@@ -52,6 +51,7 @@ interface AiStore {
   generateDailySummary: (day: string) => Promise<void>;
   generatePatternNarrative: () => Promise<void>;
   sendChatMessage: (message: string) => Promise<void>;
+  setCurrentPage: (page: string) => void;
   clearChat: () => void;
   regenerateSessionCommentary: (sessionId: string) => Promise<void>;
 }
@@ -80,6 +80,7 @@ export const useAiStore = create<AiStore>((set, get) => ({
   dailySummaries: {},
   patternNarrative: null,
   chatMessages: [],
+  currentPage: 'AI Coach',
   isLoading: false,
   error: null,
 
@@ -251,19 +252,46 @@ export const useAiStore = create<AiStore>((set, get) => ({
 
     try {
       const { detectPatterns } = await import('@/engine/patterns');
+      const { classifyQuery } = await import('@/ai/classifier');
+      const { buildGlobalContext, buildDashboardContext, buildAppStructureContext } = await import('@/ai/contextAssembler');
+      const { buildModeSystemPrompt } = await import('@/ai/prompts');
+
       const patterns = detectPatterns(tradeStore.sessions);
-      const ctx = serializeChatContext({
-        metrics: tradeStore.metrics,
-        assetStats: tradeStore.assetStats,
-        sessions: tradeStore.sessions,
+      const classification = classifyQuery(message, state.currentPage);
+
+      // Build rich context
+      const globalCtx = buildGlobalContext(
+        tradeStore.metrics,
+        tradeStore.assetStats,
         patterns,
+        tradeStore.sessions,
+      );
+
+      // Page-specific context
+      const pageCtx = buildDashboardContext(tradeStore.metrics, tradeStore.sessions, patterns);
+
+      const systemPrompt = buildModeSystemPrompt({
+        mode: classification.mode,
+        globalContext: globalCtx,
+        pageContext: pageCtx,
+        appStructure: classification.mode === 'dashboard-ux-advisor' ? buildAppStructureContext() : undefined,
       });
 
+      // Compact chat memory (last 3 exchanges)
+      const recentMemory = state.chatMessages.slice(-6);
+      const memoryBlock = recentMemory.length > 0
+        ? `Previous conversation:\n${recentMemory.map((m) => `${m.role}: ${m.content.slice(0, 200)}`).join('\n')}`
+        : '';
+
       const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
-        { role: 'system', content: buildAiChatPrompt(ctx) },
-        ...state.chatMessages.map((m) => ({ role: m.role, content: m.content })),
-        { role: 'user', content: message },
+        { role: 'system', content: systemPrompt },
       ];
+
+      if (memoryBlock) {
+        messages.push({ role: 'user', content: memoryBlock });
+      }
+
+      messages.push({ role: 'user', content: message });
 
       const response = await provider.chat(config, messages);
 
@@ -284,6 +312,8 @@ export const useAiStore = create<AiStore>((set, get) => ({
   },
 
   clearChat: () => set({ chatMessages: [] }),
+
+  setCurrentPage: (page: string) => set({ currentPage: page }),
 
   regenerateSessionCommentary: async (sessionId: string) => {
     const { [sessionId]: _, ...rest } = get().sessionCommentary;
