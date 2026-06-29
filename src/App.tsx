@@ -23,7 +23,7 @@ function PageFallback() {
   );
 }
 
-export default function App() {
+function AppRoutes() {
   const [showHelp, setShowHelp] = useState(false);
   const sessions = useTradeStore((s) => s.sessions);
   const trades = useTradeStore((s) => s.trades);
@@ -35,26 +35,34 @@ export default function App() {
   );
 
   return (
-    <HashRouter>
-      <Shell>
-        <Suspense fallback={<PageFallback />}>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/assets" element={<Assets />} />
-            <Route path="/journal" element={<Journal />} />
-            <Route path="/calendar" element={<Calendar />} />
-            <Route path="/performance" element={<Performance />} />
-            <Route path="/ai" element={<AICoach />} />
-          </Routes>
-        </Suspense>
-      </Shell>
+    <>
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/assets" element={<Assets />} />
+          <Route path="/journal" element={<Journal />} />
+          <Route path="/calendar" element={<Calendar />} />
+          <Route path="/performance" element={<Performance />} />
+          <Route path="/ai" element={<AICoach />} />
+        </Routes>
+      </Suspense>
       {showHelp && (
         <ShortcutHelpModal
           shortcuts={shortcuts}
           onClose={() => setShowHelp(false)}
         />
       )}
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <Shell>
+        <AppRoutes />
+      </Shell>
     </HashRouter>
   );
 }
