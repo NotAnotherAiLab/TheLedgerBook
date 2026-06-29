@@ -52,3 +52,16 @@ GitHub automatically scans public repositories for known secret patterns. Enable
 ### Reporting
 
 If you discover a security issue, open a GitHub issue or contact the maintainers directly. Do not post secrets publicly.
+
+## Release Posture
+
+- ✅ Zero known secrets in the repository
+- ✅ Zero telemetry, analytics, or remote logging
+- ✅ Zero required backend or account
+- ✅ Ollama/local AI is the privacy-first default
+- ✅ BYOK providers are opt-in only with clear warnings
+- ✅ API key default is memory-only (lost on refresh)
+- ✅ All AI prompts are sent to user-configured endpoints only
+- ✅ `npm run audit:secrets` scans for credentials before push
+
+See `docs/PRIVACY.md` for the full privacy model.

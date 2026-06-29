@@ -440,3 +440,80 @@ body {
   }
 }
 
+/* ─── Sidebar Nav Beam Scanner ─── */
+
+.nav-beam-item {
+  position: relative;
+  overflow: hidden;
+}
+.nav-beam-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(0,212,170,0.06) 40%,
+    rgba(0,212,170,0.15) 50%,
+    rgba(0,212,170,0.06) 60%,
+    transparent 100%
+  );
+  transform: skewX(-15deg);
+  transition: none;
+  pointer-events: none;
+}
+.nav-beam-item:hover::before {
+  left: 120%;
+  transition: left 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.nav-beam-item:focus-visible::before {
+  left: 120%;
+  transition: left 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* Active item — persistent subtle scan every 8s */
+.nav-beam-item--active::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(0,212,170,0.04) 50%,
+    transparent 100%
+  );
+  transform: skewX(-15deg);
+  animation: nav-beam-idle 8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes nav-beam-idle {
+  0%   { left: -60%; opacity: 0; }
+  5%   { opacity: 1; }
+  15%  { left: 120%; opacity: 1; }
+  20%  { opacity: 0; left: 120%; }
+  100% { left: 120%; opacity: 0; }
+}
+
+/* Sidebar rail connecting line */
+.nav-rail-line {
+  position: relative;
+}
+.nav-rail-line::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg,
+    transparent 0%,
+    var(--accent-primary) 50%,
+    transparent 100%
+  );
+  opacity: 0.06;
+}
+

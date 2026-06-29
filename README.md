@@ -7,21 +7,26 @@ A local-first, Hyperliquid-exclusive trade journal and analytics dashboard with 
 ## Quick Start
 
 ```bash
-cd ~/projects/TheLedgerBook
-npm install
+# Linux / macOS
+bash scripts/install-linux.sh   # or install-macos.sh
+
+# Windows
+scripts\install-windows.bat
+
+# Then start
 npm run dev
 ```
 
-Open **http://localhost:5173**. Drag your Hyperliquid CSV onto Settings → Import.
+Open **http://localhost:5173**. Import your Hyperliquid CSV under Settings.
 
-### AI Providers
+### AI Providers (optional)
 
-**Ollama (default, local):**
+**Ollama (local, private):**
 ```bash
 ollama serve && ollama pull llama3
 ```
 
-**OpenAI-compatible (BYOK):** Settings → AI Provider → OpenAI-Compatible. Enter your API key (in-memory only, never saved). Works with DeepSeek, OpenRouter, and any `/chat/completions` endpoint.
+**BYOK (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter):** Settings → AI Provider. API key held in memory by default — never persisted unless you explicitly opt in.
 
 ### LAN / Network Mode
 
@@ -55,6 +60,8 @@ npm run audit:secrets     # Secret scan before public push
 |---|---|
 | `docs/HANDOFF.md` | Operator manual |
 | `docs/SECURITY.md` | Secret handling + BYOK policy |
+| `docs/PRIVACY.md` | Full privacy model — what stays local, what may leave |
+| `docs/AI_PROVIDERS.md` | Supported providers + setup |
 | `docs/ARCHITECTURE.md` | Technical architecture |
 | `output/project-status.json` | Machine-readable status |
 

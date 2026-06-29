@@ -77,6 +77,9 @@ export default function Sidebar() {
             key={item.to}
             to={item.to}
             end={item.to === '/'}
+            className={({ isActive }) =>
+              `nav-beam-item${isActive ? ' nav-beam-item--active' : ''}`
+            }
             style={({ isActive }) => ({
               display: 'flex',
               alignItems: 'center',
@@ -101,8 +104,10 @@ export default function Sidebar() {
       </nav>
 
       {/* Core glyph */}
-      <div style={{ padding: 'var(--space-2) var(--space-4) 0' }}>
-        <AiCoreGlyph status={status} />
+      <div style={{ padding: 'var(--space-2) var(--space-4) 0', textAlign: 'center' }}>
+        <div style={{ display: 'inline-block', transform: 'scale(1.35)', transformOrigin: 'center center' }}>
+          <AiCoreGlyph status={status} />
+        </div>
       </div>
 
       {/* AI status */}
