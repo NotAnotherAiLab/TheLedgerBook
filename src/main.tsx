@@ -6,6 +6,7 @@ import { useTradeStore } from '@/store/useTradeStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useAiStore, useAppSettingsStore } from '@/store/useAiStore';
 import { loadPersistedSettings, savePersistedSettings, loadWorkspaceMeta } from '@/utils/persistence';
+import { loadApiKey, saveApiKey } from '@/ai/modelCatalog';
 
 // ─── Startup: restore persisted state ───
 function HydrateStore() {
@@ -27,6 +28,17 @@ function HydrateStore() {
         // Restore app settings
         useAppSettingsStore.getState().setResponseDepth(persisted.responseDepth);
         useAppSettingsStore.getState().setFullContext(persisted.useFullContext);
+
+        // Restore API key based on persistence mode
+        const keyMode = persisted.keyPersistenceMode as 'memory' | 'session' | 'device' ?? 'memory';
+        useAppSettingsStore.getState().setKeyPersistenceMode(keyMode);
+
+        if (keyMode === 'session' || keyMode === 'device') {
+          const savedKey = loadApiKey(keyMode, persisted.selectedProvider, persisted.providerBaseUrl);
+          if (savedKey) {
+            aiStore.setProviderConfig({ apiKey: savedKey });
+          }
+        }
 
         // Restore UI settings
         useSettingsStore.getState().setGlowIntensity(persisted.glowIntensity);
@@ -62,7 +74,14 @@ function AutoSaveSettings() {
         useFullContext: app.useFullContext,
         glowIntensity: ui.glowIntensity,
         rValue: ui.rValue,
+        keyPersistenceMode: app.keyPersistenceMode,
       });
+
+      // Auto-save API key if mode allows it
+      const kpm = app.keyPersistenceMode;
+      if (kpm !== 'memory' && ai.providerConfig.apiKey) {
+        saveApiKey(ai.providerConfig.apiKey, kpm, ai.selectedProvider, ai.providerConfig.baseUrl);
+      }
     });
     return unsub;
   }, []);

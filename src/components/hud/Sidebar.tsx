@@ -8,7 +8,16 @@ import {
   Brain,
   Settings,
 } from 'lucide-react';
-import { useSettingsStore } from '@/store/useSettingsStore';
+import { useAiStore } from '@/store/useAiStore';
+import { computeAiStatus, AI_STATUS_LABELS } from '@/ai/modelCatalog';
+import { PROVIDER_PRESETS } from '@/ai/providers';
+
+function getRequiresKey(providerType: string): boolean {
+  const preset = Object.values(PROVIDER_PRESETS).find(
+    (p) => p.type === providerType,
+  );
+  return preset?.requiresKey ?? false;
+}
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
@@ -21,7 +30,26 @@ const navItems = [
 ];
 
 export default function Sidebar() {
-  const isConnected = useSettingsStore((s) => s.ollamaConfig.isConnected);
+  const selectedProvider = useAiStore((s) => s.selectedProvider);
+  const isConnected = useAiStore((s) => s.isConnected);
+  const connectionError = useAiStore((s) => s.connectionError);
+  const apiKey = useAiStore((s) => s.providerConfig.apiKey);
+
+  const status = computeAiStatus({
+    providerType: selectedProvider,
+    isConnected,
+    connectionError,
+    apiKey: apiKey ?? null,
+    requiresKey: getRequiresKey(selectedProvider),
+  });
+
+  const statusLabel = AI_STATUS_LABELS[status];
+  const statusColor = status === 'connected' || status === 'ready'
+    ? 'var(--color-profit)'
+    : status === 'error' || status === 'offline'
+      ? 'var(--color-loss)'
+      : 'var(--color-warning)';
+  const glowing = status === 'connected' || status === 'ready';
 
   return (
     <aside
@@ -88,7 +116,7 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* Ollama status */}
+      {/* AI status */}
       <div
         style={{
           padding: 'var(--space-4)',
@@ -103,11 +131,9 @@ export default function Sidebar() {
             width: 8,
             height: 8,
             borderRadius: '50%',
-            background: isConnected ? 'var(--color-profit)' : 'var(--color-loss)',
-            boxShadow: isConnected
-              ? '0 0 6px var(--color-profit)'
-              : '0 0 6px var(--color-loss)',
-            animation: isConnected ? 'pulse-glow 2s ease-in-out infinite' : 'none',
+            background: statusColor,
+            boxShadow: `0 0 6px ${statusColor}`,
+            animation: glowing ? 'pulse-glow 2s ease-in-out infinite' : 'none',
           }}
         />
         <span
@@ -119,7 +145,15 @@ export default function Sidebar() {
             textTransform: 'uppercase',
           }}
         >
-          {isConnected ? 'Ollama Online' : 'Ollama Offline'}
+          {statusLabel}
+        </span>
+        <span style={{
+          fontFamily: 'var(--font-data)',
+          fontSize: 8,
+          color: 'var(--text-dim)',
+          marginLeft: 'auto',
+        }}>
+          {selectedProvider === 'ollama' ? 'ollama' : selectedProvider}
         </span>
       </div>
     </aside>

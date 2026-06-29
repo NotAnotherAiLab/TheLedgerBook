@@ -7,6 +7,7 @@ export interface PersistedSettings {
   providerModel: string;
   responseDepth: ResponseDepth;
   useFullContext: boolean;
+  keyPersistenceMode: string;
   glowIntensity: number;
   rValue: number;
 }

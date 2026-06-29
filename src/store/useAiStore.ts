@@ -29,16 +29,23 @@ function getResponseDepth(): ResponseDepth {
   return depth;
 }
 
+
+import type { KeyPersistenceMode } from '@/ai/modelCatalog';
+
 export const useAppSettingsStore = create<{
   responseDepth: ResponseDepth;
   useFullContext: boolean;
+  keyPersistenceMode: KeyPersistenceMode;
   setResponseDepth: (d: ResponseDepth) => void;
   setFullContext: (v: boolean) => void;
+  setKeyPersistenceMode: (m: KeyPersistenceMode) => void;
 }>((set) => ({
   responseDepth: 'standard',
   useFullContext: false,
+  keyPersistenceMode: 'memory',
   setResponseDepth: (d) => set({ responseDepth: d }),
   setFullContext: (v) => set({ useFullContext: v }),
+  setKeyPersistenceMode: (m) => set({ keyPersistenceMode: m }),
 }));
 
 // ─── Main AI Store ───
