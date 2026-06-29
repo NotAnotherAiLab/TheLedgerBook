@@ -1,0 +1,40 @@
+{
+  "project": "TheLedgerBook",
+  "status": "phase_5_complete",
+  "featureComplete": true,
+  "phasesCompleted": ["0", "1", "2", "3", "4a", "4", "5"],
+  "localFirst": true,
+  "hyperliquidOnly": true,
+  "ollamaOptional": true,
+  "csvValidated": true,
+  "aiEnabled": true,
+  "networkHostModeAvailable": true,
+  "defaultAppUrl": "http://localhost:5173",
+  "defaultOllamaUrl": "http://localhost:11434/api",
+  "nextRoadmap": [
+    "phase_6_multi_timeframe",
+    "phase_7_backtesting",
+    "phase_8_realtime_monitoring",
+    "phase_9_tauri_desktop",
+    "phase_10_strategy_builder"
+  ],
+  "techStack": {
+    "frontend": "React 19 + Vite 8 + TypeScript 6",
+    "state": "Zustand 5",
+    "charts": "Recharts 3 + D3",
+    "tables": "TanStack Table 8 + React Virtual",
+    "storage": "IndexedDB via Dexie.js 4",
+    "csv": "PapaParse 5",
+    "ai": "Local Ollama HTTP API",
+    "ui": "Custom CSS + CSS Variables (Holographic Glass HUD)"
+  },
+  "validation": {
+    "csv_rows": 272,
+    "parsed_trades": 272,
+    "sessions": 70,
+    "assets": 9,
+    "net_pnl": "$879.68",
+    "win_rate": "63.4%",
+    "conclusion": "pass"
+  }
+}

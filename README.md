@@ -4,79 +4,79 @@
 
 A local-first, Hyperliquid-exclusive trade journal and analytics dashboard with built-in AI coaching via local Ollama.
 
-## What It Does
-
-- **Import:** Drag your Hyperliquid CSV export → instant forensic-level analysis
-- **Dashboard:** 6 KPIs, equity curve, drawdown chart, PnL heatmap calendar, top/bottom assets, session distribution, recent sessions
-- **Performance Analytics:** Time-of-day matrix, hold time scatter, streak analysis, fee analysis, long/short comparison, size vs PnL — plus 7 heuristic pattern detectors
-- **Asset Breakdown:** Per-asset deep dive with chip selector, 8 stat cards, equity curve, L/S comparison, monthly PnL, filtered sessions
-- **Trade Journal:** Sortable/filterable sessions table with fill expansion, raw trades table, AI commentary per session, tagging and notes
-- **Calendar:** Month grid view with PnL badges, selected day detail panel, AI day review
-- **AI Coach:** Local Ollama integration — session commentary, daily summaries, pattern explanation, AI chat over your data. All AI is optional.
-- **Export:** CSV export of sessions and trades
-- **Keyboard Shortcuts:** `g d` Dashboard, `g p` Performance, `g a` Assets, `?` help, `e s` export sessions, `e t` export trades
-- **Zero cloud, zero subscriptions, full data ownership**
-
 ## Quick Start
 
 ```bash
-git clone https://github.com/NotAnotherAiLab/TheLedgerBook.git
-cd TheLedgerBook
+cd /home/ceo/projects/TheLedgerBook
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Drag your Hyperliquid trade history CSV onto Settings → Import.
+Open **http://localhost:5173**. Drag your Hyperliquid CSV onto Settings → Import.
+
+Or use the startup script: `bash scripts/start-theledgerbook.sh`
 
 ### AI Features (Optional)
 
 ```bash
-# Install Ollama: https://ollama.com/download
-ollama pull llama3
+ollama serve              # Start Ollama (separate terminal)
+ollama pull llama3        # Pull a model
+```
 
-# TheLedgerBook connects to http://localhost:11434 by default
-# Configure in Settings → Ollama → Test Connection
+Then go to Settings → Ollama → Test Connection. AI is fully optional.
+
+### LAN / Network Mode
+
+```bash
+npm run dev:host          # Dev server on LAN
+npm run preview:host      # Production build on LAN
+```
+
+## What It Does
+
+- **Import** Hyperliquid CSV → instant forensic analysis
+- **Dashboard:** 6 KPIs, equity curve, drawdown, PnL heatmap, top/bottom assets
+- **Analytics:** Time-of-day matrix, hold time scatter, streak/fee/L-S/size analysis, 7 pattern detectors
+- **Assets:** Per-asset deep dive with equity curve, L/S breakdown, monthly PnL
+- **Journal:** Sortable/filterable sessions table, raw trades, AI commentary, tags and notes
+- **Calendar:** Month grid with PnL badges, day detail panel, AI day review
+- **AI Coach:** Ollama-powered commentary, daily summaries, pattern explanation, chat
+- **Export:** CSV export of sessions and trades
+- **Shortcuts:** `g d/p/a/j/c/i` navigation, `e s/t` export, `?` help
+
+## Verification
+
+```bash
+npm run typecheck         # TypeScript strict — 0 errors
+npm run build             # Production build
+npm run validate:csv      # CSV validation (272 trades, 70 sessions, 9 assets)
 ```
 
 ## Tech Stack
 
-| Layer | Tech |
+React 19 + Vite 8 + TypeScript 6 | Zustand 5 | Recharts 3 | TanStack Table 8 | IndexedDB via Dexie.js | PapaParse | Local Ollama | Custom Holographic Glass HUD
+
+## Documentation
+
+| File | Purpose |
 |---|---|
-| Frontend | React 18 + Vite 5 + TypeScript 5 (strict) |
-| State | Zustand + TanStack React Query |
-| Charts | Recharts + D3 |
-| Tables | TanStack Table v8 + React Virtual |
-| Storage | IndexedDB via Dexie.js |
-| CSV | PapaParse |
-| AI | Local Ollama (HTTP API) |
-| UI | Custom CSS + CSS Variables — Holographic Glass HUD |
-
-## Features by Phase
-
-| Phase | Status | Features |
-|---|---|---|
-| Phase 1 | ✓ | Foundation: Vite scaffold, HUD theme, CSV parser, metrics engine, IndexedDB, settings |
-| Phase 2 | ✓ | Core Dashboard: KPIs, equity curve, drawdown, heatmap calendar, assets, sessions table |
-| Phase 3 | ✓ | Performance Analytics: time-of-day, hold time, streak, fee, long/short, size vs PnL, pattern detectors |
-| Phase 4 | ✓ | AI Coach: Ollama client, session commentary, daily summaries, pattern narrative, AI chat |
-| Phase 5 | ✓ | Polish: session tagging, CSV export, month calendar, keyboard shortcuts, lazy loading, virtualization |
+| `docs/VISION.md` | Product vision and scope |
+| `docs/ARCHITECTURE.md` | Technical architecture and design decisions |
+| `docs/DATA_MODEL.md` | TypeScript interfaces, CSV mapping, DB schema |
+| `docs/FEATURES.md` | Complete feature specification with UX notes |
+| `docs/ROADMAP.md` | Phased implementation plan and risk register |
+| `docs/HANDOFF.md` | **Operator manual — start here** |
+| `output/final-environment-check.md` | Build and environment verification |
+| `output/project-status.json` | Machine-readable project status |
 
 ## Constraints
 
-1. Hyperliquid ONLY — no generic broker abstractions
-2. Local first — no external API calls except localhost Ollama
+1. Hyperliquid ONLY
+2. Local first — no cloud, no telemetry
 3. Dark HUD theme only
 4. TypeScript `strict: true`
-5. Metrics in `src/engine/` — no business logic in components
-6. AI features are optional — app works fully without Ollama
-7. No external UI libraries — custom CSS only
-
-## Known Limitations
-
-- CSV parser supports two Hyperliquid export formats (full schema and compact schema)
-- File System Access API (auto-watch folder) requires Chromium
-- AI quality depends on local Ollama model quality
-- No mobile optimization (desktop-first)
+5. AI features optional — app works fully without Ollama
+6. No external UI libraries — custom CSS only
 
 ## License
 
