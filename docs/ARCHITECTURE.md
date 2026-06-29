@@ -38,7 +38,7 @@ TheLedgerBook is a **local-first single-page application** built with React + Vi
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| LLM Runtime | Ollama | Local LLM inference |
+| LLM Runtime | Ollama (localhost:11434) | Local LLM inference — default endpoint |
 | HTTP Client | Fetch API | POST to Ollama `/api/generate` |
 | Prompt Templates | Static TypeScript strings | Templated prompts for each analysis type |
 
