@@ -3,6 +3,7 @@ import { Upload, Trash2 } from 'lucide-react';
 import { useTradeStore } from '@/store/useTradeStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useAiStore } from '@/store/useAiStore';
+import type { AiProviderType } from '@/ai/providers/types';
 import AiStatusBadge from '@/components/ai/AiStatusBadge';
 import { getTradeCount, getSessionCount } from '@/db/queries';
 
@@ -25,30 +26,29 @@ export default function Settings() {
   const aiIsLoading = useAiStore((s) => s.isLoading);
   const availableModels = useAiStore((s) => s.availableModels);
   const testConnection = useAiStore((s) => s.testConnection);
+  const selectedProvider = useAiStore((s) => s.selectedProvider);
+  const setSelectedProvider = useAiStore((s) => s.setSelectedProvider);
+  const providerConfig = useAiStore((s) => s.providerConfig);
+  const setProviderConfig = useAiStore((s) => s.setProviderConfig);
+  const connectionError = useAiStore((s) => s.connectionError);
 
   const [importError, setImportError] = useState<string | null>(null);
   const [dbCounts, setDbCounts] = useState<{ trades: number; sessions: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const handleFile = useCallback(
-    async (file: File) => {
-      setImportError(null);
-      try { await importTrades(file); }
-      catch (err) { setImportError(err instanceof Error ? err.message : 'Failed to parse CSV'); }
-    },
-    [importTrades],
-  );
+  const handleFile = useCallback(async (file: File) => {
+    setImportError(null);
+    try { await importTrades(file); }
+    catch (err) { setImportError(err instanceof Error ? err.message : 'Failed to parse CSV'); }
+  }, [importTrades]);
 
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault(); setDragOver(false);
-      const file = e.dataTransfer.files[0];
-      if (file?.name.endsWith('.csv')) void handleFile(file);
-      else setImportError('Please drop a .csv file');
-    },
-    [handleFile],
-  );
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault(); setDragOver(false);
+    const file = e.dataTransfer.files[0];
+    if (file?.name.endsWith('.csv')) void handleFile(file);
+    else setImportError('Please drop a .csv file');
+  }, [handleFile]);
 
   const handleClear = async () => {
     if (window.confirm('Delete all imported data? This cannot be undone.')) await clearAllData();
@@ -69,17 +69,9 @@ export default function Settings() {
           <div className="hud-panel-header" style={{ padding: 0, marginBottom: 'var(--space-4)' }}>
             <span className="hud-panel-title">Data Import</span>
           </div>
-          <div
-            onDrop={handleDrop}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
+          <div onDrop={handleDrop} onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)}
             onClick={() => fileRef.current?.click()}
-            style={{
-              border: `2px dashed ${dragOver ? 'var(--accent-primary)' : 'var(--border-bright)'}`,
-              borderRadius: 'var(--radius-md)', padding: 'var(--space-8)', textAlign: 'center', cursor: 'pointer',
-              background: dragOver ? 'var(--accent-primary-glow)' : 'var(--bg-surface)', transition: 'all 120ms ease-out',
-            }}
-          >
+            style={{ border: `2px dashed ${dragOver ? 'var(--accent-primary)' : 'var(--border-bright)'}`, borderRadius: 'var(--radius-md)', padding: 'var(--space-8)', textAlign: 'center', cursor: 'pointer', background: dragOver ? 'var(--accent-primary-glow)' : 'var(--bg-surface)', transition: 'all 120ms ease-out' }}>
             <Upload size={32} style={{ color: dragOver ? 'var(--accent-primary)' : 'var(--text-dim)', marginBottom: 'var(--space-3)' }} />
             <p className="font-display" style={{ fontSize: 12, letterSpacing: '0.08em', color: dragOver ? 'var(--accent-primary)' : 'var(--text-secondary)' }}>
               {isLoading ? 'PARSING CSV...' : dragOver ? 'DROP TO IMPORT' : 'DROP HYPERLIQUID CSV HERE'}
@@ -102,28 +94,73 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* Ollama Configuration */}
+      {/* AI Provider Configuration */}
       <div className="hud-panel" style={{ marginBottom: 'var(--space-4)' }}>
         <div className="hud-panel-content" style={{ padding: 'var(--space-5)' }}>
           <div className="hud-panel-header" style={{ padding: 0, marginBottom: 'var(--space-4)' }}>
-            <span className="hud-panel-title">Ollama Configuration</span>
-            <AiStatusBadge isConnected={aiIsConnected} isLoading={aiIsLoading} model={ollamaConfig.model} />
+            <span className="hud-panel-title">AI Provider Configuration</span>
+            <AiStatusBadge isConnected={aiIsConnected} isLoading={aiIsLoading} model={selectedProvider === 'ollama' ? ollamaConfig.model : providerConfig.model} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+
+            {/* Provider selector */}
             <div>
-              <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Endpoint</label>
-              <input type="text" value={ollamaConfig.endpoint} onChange={(e) => setOllamaConfig({ endpoint: e.target.value })}
-                style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }} />
+              <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Provider</label>
+              <select value={selectedProvider} onChange={(e) => setSelectedProvider(e.target.value as AiProviderType)}
+                style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }}>
+                <option value="ollama">Ollama (Local)</option>
+                <option value="openai-compatible">OpenAI-Compatible (BYOK)</option>
+              </select>
             </div>
-            <div>
-              <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Model</label>
-              <input type="text" value={ollamaConfig.model} onChange={(e) => setOllamaConfig({ model: e.target.value })}
-                style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }} />
-            </div>
+
+            {/* Ollama fields */}
+            {selectedProvider === 'ollama' && (
+              <>
+                <div>
+                  <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Endpoint</label>
+                  <input type="text" value={ollamaConfig.endpoint} onChange={(e) => setOllamaConfig({ endpoint: e.target.value })}
+                    style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }} />
+                </div>
+                <div>
+                  <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Model</label>
+                  <input type="text" value={ollamaConfig.model} onChange={(e) => setOllamaConfig({ model: e.target.value })}
+                    style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }} />
+                </div>
+              </>
+            )}
+
+            {/* OpenAI-compatible fields */}
+            {selectedProvider === 'openai-compatible' && (
+              <>
+                <div>
+                  <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Base URL</label>
+                  <input type="text" value={providerConfig.baseUrl} onChange={(e) => setProviderConfig({ baseUrl: e.target.value })}
+                    placeholder="https://api.openai.com/v1"
+                    style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }} />
+                </div>
+                <div>
+                  <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Model</label>
+                  <input type="text" value={providerConfig.model} onChange={(e) => setProviderConfig({ model: e.target.value })}
+                    placeholder="gpt-4o-mini"
+                    style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }} />
+                </div>
+                <div>
+                  <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>API Key</label>
+                  <input type="password" value={providerConfig.apiKey ?? ''} onChange={(e) => setProviderConfig({ apiKey: e.target.value || undefined })}
+                    placeholder="sk-..."
+                    style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }} />
+                  <p className="text-dim" style={{ fontSize: 9, marginTop: 2 }}>
+                    In-memory only — never saved. Do not use a high-privilege key. Prefer keys with spend caps.
+                  </p>
+                </div>
+              </>
+            )}
+
             <button className="hud-btn-primary" onClick={() => void testConnection()} disabled={aiIsLoading} style={{ alignSelf: 'flex-start' }}>
               {aiIsLoading ? 'Testing...' : 'Test Connection'}
             </button>
-            {availableModels.length > 0 && (
+
+            {availableModels.length > 0 && selectedProvider === 'ollama' && (
               <div>
                 <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Available Models</label>
                 <select value={ollamaConfig.model} onChange={(e) => setOllamaConfig({ model: e.target.value })}
@@ -132,7 +169,13 @@ export default function Settings() {
                 </select>
               </div>
             )}
-            {aiIsConnected && <span style={{ fontSize: 12, color: 'var(--color-profit)' }}>✓ Connected — {ollamaConfig.model} available</span>}
+
+            {connectionError && (
+              <span style={{ fontSize: 11, color: 'var(--color-loss)' }}>✕ {connectionError}</span>
+            )}
+            {aiIsConnected && !connectionError && (
+              <span style={{ fontSize: 12, color: 'var(--color-profit)' }}>✓ Connected</span>
+            )}
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { testOllamaConnection, generateWithOllama } from '@/ai/client';
+import { getProvider, getDefaultProviderConfig } from '@/ai/providers';
+import type { AiProviderType, AiProviderConfig } from '@/ai/providers/types';
 import {
   buildSessionCommentaryPrompt,
   buildDailySummaryPrompt,
@@ -22,12 +23,16 @@ export interface AiChatMessage {
 }
 
 interface AiStore {
+  // Provider
+  selectedProvider: AiProviderType;
+  providerConfig: AiProviderConfig;
+
   // Connection
   isConnected: boolean;
   availableModels: string[];
   connectionError: string | null;
 
-  // Generated content (cached in memory)
+  // Generated content
   sessionCommentary: Record<string, string>;
   dailySummaries: Record<string, string>;
   patternNarrative: string | null;
@@ -40,6 +45,8 @@ interface AiStore {
   error: string | null;
 
   // Actions
+  setSelectedProvider: (provider: AiProviderType) => void;
+  setProviderConfig: (partial: Partial<AiProviderConfig>) => void;
   testConnection: () => Promise<void>;
   generateSessionCommentary: (sessionId: string) => Promise<void>;
   generateDailySummary: (day: string) => Promise<void>;
@@ -49,15 +56,23 @@ interface AiStore {
   regenerateSessionCommentary: (sessionId: string) => Promise<void>;
 }
 
-function getOllamaConfig() {
-  const store = useTradeStore.getState();
+function getConfig(state: AiStore): AiProviderConfig {
+  const tradeSettings = useTradeStore.getState().settings;
   return {
-    endpoint: store.settings.ollamaConfig.endpoint,
-    model: store.settings.ollamaConfig.model,
+    ...state.providerConfig,
+    // Sync base URL and model from trade settings for ollama
+    ...(state.selectedProvider === 'ollama'
+      ? {
+          baseUrl: tradeSettings.ollamaConfig.endpoint,
+          model: tradeSettings.ollamaConfig.model,
+        }
+      : {}),
   };
 }
 
 export const useAiStore = create<AiStore>((set, get) => ({
+  selectedProvider: 'ollama',
+  providerConfig: getDefaultProviderConfig('ollama'),
   isConnected: false,
   availableModels: [],
   connectionError: null,
@@ -68,54 +83,72 @@ export const useAiStore = create<AiStore>((set, get) => ({
   isLoading: false,
   error: null,
 
+  setSelectedProvider: (provider) => {
+    set({
+      selectedProvider: provider,
+      providerConfig: getDefaultProviderConfig(provider),
+      isConnected: false,
+      availableModels: [],
+      connectionError: null,
+    });
+  },
+
+  setProviderConfig: (partial) =>
+    set((s) => ({
+      providerConfig: { ...s.providerConfig, ...partial },
+    })),
+
   testConnection: async () => {
-    const { endpoint } = getOllamaConfig();
+    const state = get();
+    const config = getConfig(state);
+    const provider = getProvider(state.selectedProvider);
+
     set({ isLoading: true, connectionError: null });
+
     try {
-      const result = await testOllamaConnection(endpoint);
+      const result = await provider.testConnection(config);
       set({
         isConnected: result.ok,
         availableModels: result.models,
         isLoading: false,
-        connectionError: result.ok ? null : 'Could not reach Ollama',
+        connectionError: result.error ?? (result.ok ? null : 'Connection failed'),
       });
-      // Sync connection state to trade store
-      useTradeStore.getState().updateSettings({
-        ollamaConfig: {
-          ...useTradeStore.getState().settings.ollamaConfig,
-          isConnected: result.ok,
-        },
-      });
+
+      // Sync ollama connection state
+      if (state.selectedProvider === 'ollama') {
+        useTradeStore.getState().updateSettings({
+          ollamaConfig: {
+            ...useTradeStore.getState().settings.ollamaConfig,
+            isConnected: result.ok,
+          },
+        });
+      }
     } catch (err) {
       set({
         isConnected: false,
         isLoading: false,
-        connectionError:
-          err instanceof Error ? err.message : 'Connection failed',
+        connectionError: err instanceof Error ? err.message : 'Connection failed',
       });
     }
   },
 
   generateSessionCommentary: async (sessionId: string) => {
-    const { endpoint, model } = getOllamaConfig();
+    const state = get();
+    const config = getConfig(state);
+    const provider = getProvider(state.selectedProvider);
+
     const tradeStore = useTradeStore.getState();
-    const session = tradeStore.sessions.find(
-      (s) => s.sessionId === sessionId,
-    );
+    const session = tradeStore.sessions.find((s) => s.sessionId === sessionId);
     if (!session) return;
 
     set({ isLoading: true, error: null });
 
     try {
-      // Find prior result and streak
       const chronological = tradeStore.sessions
         .filter((s) => s.closeTime !== null)
         .sort((a, b) => a.openTime.getTime() - b.openTime.getTime());
-      const idx = chronological.findIndex(
-        (s) => s.sessionId === sessionId,
-      );
-      const prev =
-        idx > 0 ? chronological[idx - 1] : null;
+      const idx = chronological.findIndex((s) => s.sessionId === sessionId);
+      const prev = idx > 0 ? chronological[idx - 1] : null;
       const priorResult = prev
         ? `${prev.netPnl >= 0 ? 'Won' : 'Lost'} ${prev.netPnl >= 0 ? '+' : ''}$${prev.netPnl.toFixed(2)}`
         : 'No prior session';
@@ -124,48 +157,31 @@ export const useAiStore = create<AiStore>((set, get) => ({
       let streakType: 'win' | 'loss' | 'none' = 'none';
       for (let i = idx - 1; i >= 0; i--) {
         const s = chronological[i]!;
-        const r = s.netPnl >= 0 ? ('win' as const) : ('loss' as const);
-        if (streakType === 'none') {
-          streakType = r;
-          streak = 1;
-        } else if (r === streakType) {
-          streak++;
-        } else {
-          break;
-        }
+        const r: 'win' | 'loss' = s.netPnl >= 0 ? 'win' : 'loss';
+        if (streakType === 'none') { streakType = r; streak = 1; }
+        else if (r === streakType) streak++;
+        else break;
       }
-      const streakStr =
-        streak > 0
-          ? `${streak} ${streakType}${streak > 1 ? 's' : ''}`
-          : 'no streak';
+      const streakStr = streak > 0 ? `${streak} ${streakType}${streak > 1 ? 's' : ''}` : 'no streak';
 
       const input = serializeSessionForAi(session, priorResult, streakStr);
       const prompt = buildSessionCommentaryPrompt(input);
-      const result = await generateWithOllama(endpoint, {
-        model,
-        prompt,
-      });
+      const response = await provider.generate(config, prompt);
 
-      set((state) => ({
-        sessionCommentary: {
-          ...state.sessionCommentary,
-          [sessionId]: result.response,
-        },
+      set((s) => ({
+        sessionCommentary: { ...s.sessionCommentary, [sessionId]: response },
         isLoading: false,
       }));
     } catch (err) {
-      set({
-        isLoading: false,
-        error:
-          err instanceof Error
-            ? `Ollama offline: ${err.message}`
-            : 'Generation failed',
-      });
+      set({ isLoading: false, error: err instanceof Error ? err.message : 'Generation failed' });
     }
   },
 
   generateDailySummary: async (day: string) => {
-    const { endpoint, model } = getOllamaConfig();
+    const state = get();
+    const config = getConfig(state);
+    const provider = getProvider(state.selectedProvider);
+
     const tradeStore = useTradeStore.getState();
     const stats = tradeStore.dailyStats.find((d) => d.date === day);
     if (!stats) return;
@@ -176,34 +192,28 @@ export const useAiStore = create<AiStore>((set, get) => ({
       const daySessions = tradeStore.getSessionsForDay(day);
       const input = serializeDailyStatsForAi(stats, daySessions);
       const prompt = buildDailySummaryPrompt(input);
-      const result = await generateWithOllama(endpoint, {
-        model,
-        prompt,
-      });
+      const response = await provider.generate(config, prompt);
 
-      set((state) => ({
-        dailySummaries: { ...state.dailySummaries, [day]: result.response },
+      set((s) => ({
+        dailySummaries: { ...s.dailySummaries, [day]: response },
         isLoading: false,
       }));
     } catch (err) {
-      set({
-        isLoading: false,
-        error:
-          err instanceof Error
-            ? `Ollama offline: ${err.message}`
-            : 'Generation failed',
-      });
+      set({ isLoading: false, error: err instanceof Error ? err.message : 'Generation failed' });
     }
   },
 
   generatePatternNarrative: async () => {
-    const { endpoint, model } = getOllamaConfig();
+    const state = get();
+    const config = getConfig(state);
+    const provider = getProvider(state.selectedProvider);
+
     const tradeStore = useTradeStore.getState();
     const { detectPatterns } = await import('@/engine/patterns');
     const patterns = detectPatterns(tradeStore.sessions);
 
     if (patterns.length === 0) {
-      set({ patternNarrative: 'No significant patterns detected in your trading data.' });
+      set({ patternNarrative: 'No significant patterns detected.' });
       return;
     }
 
@@ -212,25 +222,18 @@ export const useAiStore = create<AiStore>((set, get) => ({
     try {
       const input = serializePatternsForAi(patterns, tradeStore.metrics);
       const prompt = buildPatternExplanationPrompt(input);
-      const result = await generateWithOllama(endpoint, {
-        model,
-        prompt,
-      });
-
-      set({ patternNarrative: result.response, isLoading: false });
+      const response = await provider.generate(config, prompt);
+      set({ patternNarrative: response, isLoading: false });
     } catch (err) {
-      set({
-        isLoading: false,
-        error:
-          err instanceof Error
-            ? `Ollama offline: ${err.message}`
-            : 'Generation failed',
-      });
+      set({ isLoading: false, error: err instanceof Error ? err.message : 'Generation failed' });
     }
   },
 
   sendChatMessage: async (message: string) => {
-    const { endpoint, model } = getOllamaConfig();
+    const state = get();
+    const config = getConfig(state);
+    const provider = getProvider(state.selectedProvider);
+
     const tradeStore = useTradeStore.getState();
 
     const userMsg: AiChatMessage = {
@@ -240,8 +243,8 @@ export const useAiStore = create<AiStore>((set, get) => ({
       timestamp: new Date().toISOString(),
     };
 
-    set((state) => ({
-      chatMessages: [...state.chatMessages, userMsg],
+    set((s) => ({
+      chatMessages: [...s.chatMessages, userMsg],
       isLoading: true,
       error: null,
     }));
@@ -255,33 +258,28 @@ export const useAiStore = create<AiStore>((set, get) => ({
         sessions: tradeStore.sessions,
         patterns,
       });
-      const systemPrompt = buildAiChatPrompt(ctx);
 
-      const prompt = `[INST] ${systemPrompt}\n\nTrader question: ${message} [/INST]`;
-      const result = await generateWithOllama(endpoint, {
-        model,
-        prompt,
-      });
+      const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
+        { role: 'system', content: buildAiChatPrompt(ctx) },
+        ...state.chatMessages.map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user', content: message },
+      ];
+
+      const response = await provider.chat(config, messages);
 
       const assistantMsg: AiChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: result.response,
+        content: response,
         timestamp: new Date().toISOString(),
       };
 
-      set((state) => ({
-        chatMessages: [...state.chatMessages, assistantMsg],
+      set((s) => ({
+        chatMessages: [...s.chatMessages, assistantMsg],
         isLoading: false,
       }));
     } catch (err) {
-      set({
-        isLoading: false,
-        error:
-          err instanceof Error
-            ? `Ollama offline: ${err.message}`
-            : 'Chat failed',
-      });
+      set({ isLoading: false, error: err instanceof Error ? err.message : 'Chat failed' });
     }
   },
 

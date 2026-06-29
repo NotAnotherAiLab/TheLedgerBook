@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "preview:host": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "validate:csv": "node ./scripts/validate-csv.mjs"
+    "validate:csv": "node ./scripts/validate-csv.mjs",
+    "audit:secrets": "bash ./scripts/audit-secrets.sh"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.101.2",
