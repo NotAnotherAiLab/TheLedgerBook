@@ -1,0 +1,311 @@
+/* ──────────────────────────────────────────────
+   TheLedgerBook — Holographic Glass HUD Theme
+   Source of truth: docs/UI_DESIGN_SYSTEM.md
+   ────────────────────────────────────────────── */
+
+/* ── Google Fonts ── */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&family=JetBrains+Mono:ital,wght@0,300..800;1,300..800&family=Inter:wght@300..700&display=swap');
+
+/* ── CSS Custom Properties ── */
+:root {
+  /* Backgrounds */
+  --bg-void: #050810;
+  --bg-base: #080c14;
+  --bg-surface: #0d1220;
+  --bg-panel: #111827;
+  --bg-panel-raised: #161e30;
+  --bg-glass: rgba(13, 18, 32, 0.7);
+
+  /* Primary Accent — HUD Cyan */
+  --accent-primary: #00e5cc;
+  --accent-primary-glow: rgba(0, 229, 204, 0.15);
+  --accent-primary-dim: rgba(0, 229, 204, 0.4);
+
+  /* Secondary Accent — Blueprint Blue */
+  --accent-secondary: #00b4ff;
+  --accent-secondary-glow: rgba(0, 180, 255, 0.12);
+
+  /* AI Accent — Electric Violet */
+  --accent-ai: #8b5cf6;
+  --accent-ai-glow: rgba(139, 92, 246, 0.15);
+
+  /* PnL Colors */
+  --color-profit: #00ff88;
+  --color-profit-dim: rgba(0, 255, 136, 0.3);
+  --color-loss: #ff3b5c;
+  --color-loss-dim: rgba(255, 59, 92, 0.3);
+  --color-neutral: #94a3b8;
+
+  /* Text */
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-dim: #475569;
+  --text-accent: #00e5cc;
+
+  /* Borders */
+  --border-panel: rgba(0, 229, 204, 0.08);
+  --border-bright: rgba(0, 229, 204, 0.25);
+
+  /* Typography */
+  --font-display: 'Orbitron', monospace;
+  --font-data: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-ui: 'Inter', 'DM Sans', sans-serif;
+
+  /* Spacing Scale (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Border Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-panel: 8px;
+
+  /* Glow Control */
+  --glow-intensity: 1;
+}
+
+/* ── CSS Reset ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-void);
+  overflow: hidden;
+  height: 100dvh;
+}
+
+#root {
+  height: 100dvh;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--accent-primary-dim);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
+}
+
+/* ── Reusable Utility Classes ── */
+
+/* Glass panel card */
+.hud-panel {
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-panel);
+  position: relative;
+  overflow: hidden;
+}
+.hud-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.03) 2px,
+    rgba(0, 0, 0, 0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+.hud-panel::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 14px;
+  height: 14px;
+  border-top: 1px solid var(--accent-primary);
+  border-left: 1px solid var(--accent-primary);
+  opacity: 0.6;
+  z-index: 2;
+}
+
+/* Content wrapper for panel children (above scanline) */
+.hud-panel-content {
+  position: relative;
+  z-index: 1;
+}
+
+/* Panel header row */
+.hud-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-panel);
+}
+
+/* Panel title */
+.hud-panel-title {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ── Buttons ── */
+.hud-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent-primary-dim);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+  color: var(--accent-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 120ms ease-out;
+}
+.hud-btn-primary:hover {
+  background: var(--accent-primary);
+  color: var(--bg-base);
+  box-shadow: 0 0 16px var(--accent-primary-glow);
+}
+
+.hud-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 120ms ease-out;
+}
+.hud-btn-ghost:hover {
+  border-color: var(--border-panel);
+  color: var(--text-primary);
+}
+
+.hud-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-loss-dim);
+  border: 1px solid var(--color-loss);
+  border-radius: var(--radius-sm);
+  color: var(--color-loss);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 120ms ease-out;
+}
+.hud-btn-danger:hover {
+  background: var(--color-loss);
+  color: var(--bg-base);
+}
+
+/* ── Text Utilities ── */
+.text-profit { color: var(--color-profit); }
+.text-loss { color: var(--color-loss); }
+.text-accent { color: var(--accent-primary); }
+.text-muted { color: var(--text-secondary); }
+.text-dim { color: var(--text-dim); }
+
+.font-display { font-family: var(--font-display); }
+.font-data { font-family: var(--font-data); }
+.font-ui { font-family: var(--font-ui); }
+
+.glow-text {
+  text-shadow: 0 0 calc(8px * var(--glow-intensity)) var(--accent-primary);
+}
+
+/* ── Skeleton / Loading ── */
+@keyframes shimmer-dark {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface) 0%,
+    var(--bg-panel-raised) 50%,
+    var(--bg-surface) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-dark 1.5s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+/* ── Shell Layout ── */
+.shell {
+  display: flex;
+  height: 100dvh;
+  background: var(--bg-void);
+  overflow: hidden;
+}
+.shell-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.shell-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-primary-dim) transparent;
+}
+
+/* ── Animations ── */
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.6; }
+  50%      { opacity: 1; }
+}
+.animate-panel-enter {
+  animation: panel-enter 200ms ease-out;
+}
