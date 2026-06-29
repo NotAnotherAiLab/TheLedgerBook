@@ -1,5 +1,9 @@
 import type { AiProvider, GenericProviderConfig, AiProviderCapabilities } from './types';
 
+function getMaxTokens(config: GenericProviderConfig): number {
+  return (config as unknown as Record<string, unknown>).maxTokens as number ?? 1536;
+}
+
 export const ollamaProvider: AiProvider = {
   type: 'ollama',
 
@@ -23,11 +27,12 @@ export const ollamaProvider: AiProvider = {
 
   async generate(config: GenericProviderConfig, prompt: string, system?: string) {
     const baseUrl = config.endpoint ?? config.baseUrl;
+    const maxTokens = getMaxTokens(config);
     const resp = await fetch(`${baseUrl}/api/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: config.model, prompt, system: system ?? '', stream: false, options: { temperature: 0.7, num_predict: 512 } }),
-      signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ model: config.model, prompt, system: system ?? '', stream: false, options: { temperature: 0.7, num_predict: maxTokens } }),
+      signal: AbortSignal.timeout(60000),
     });
     if (!resp.ok) throw new Error(`Ollama error ${resp.status}`);
     const data = (await resp.json()) as { response: string };

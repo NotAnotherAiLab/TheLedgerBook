@@ -1,4 +1,8 @@
 import type { AiProvider, AiProviderCapabilities, GenericProviderConfig } from './types';
+function getMaxTokens(config: GenericProviderConfig): number {
+  return (config as unknown as Record<string, unknown>).maxTokens as number ?? 1536;
+}
+
 
 export const anthropicProvider: AiProvider = {
   type: 'anthropic',
@@ -47,7 +51,7 @@ export const anthropicProvider: AiProvider = {
     const systemMsg = messages.find((m) => m.role === 'system');
     const chatMsgs = messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role, content: m.content }));
 
-    const body: Record<string, unknown> = { model: config.model, max_tokens: 512, messages: chatMsgs };
+    const body: Record<string, unknown> = { model: config.model, max_tokens: getMaxTokens(config), messages: chatMsgs };
     if (systemMsg) body.system = systemMsg.content;
 
     const resp = await fetch(`${base}/messages`, {

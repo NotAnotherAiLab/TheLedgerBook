@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useTradeStore } from '@/store/useTradeStore';
-import { useAiStore } from '@/store/useAiStore';
+import { useAiStore, useAppSettingsStore } from '@/store/useAiStore';
 import { detectPatterns } from '@/engine/patterns';
 import { formatCurrency, formatPercent } from '@/utils/formatters';
 import PageHeader from '@/components/common/PageHeader';
@@ -26,6 +26,11 @@ export default function AICoach() {
   const generatePatternNarrative = useAiStore((s) => s.generatePatternNarrative);
   const sendChatMessage = useAiStore((s) => s.sendChatMessage);
   const clearChat = useAiStore((s) => s.clearChat);
+
+  const depth = useAppSettingsStore((s) => s.responseDepth);
+  const fullContext = useAppSettingsStore((s) => s.useFullContext);
+  const setDepth = useAppSettingsStore((s) => s.setResponseDepth);
+  const setFullContext = useAppSettingsStore((s) => s.setFullContext);
 
   useEffect(() => {
     void testConnection();
@@ -198,11 +203,15 @@ export default function AICoach() {
           isLoading={isLoading}
           isOffline={!isConnected}
           suggestions={[
-            'What is my worst trading hour?',
-            'Which asset performs best for me?',
-            'Do I trade better long or short?',
-            'What pattern is costing me the most?',
+            'Review my last 14 days — what are my 3 biggest behavioral leaks?',
+            'Based on my metrics, what should be pinned to the top of my dashboard?',
+            'Explain whether my recent performance is actually improving or just variance.',
+            'What recurring mistake is costing me the most, based on my session data?',
           ]}
+          responseDepth={depth}
+          useFullContext={fullContext}
+          onDepthChange={setDepth}
+          onFullContextChange={setFullContext}
         />
         {chatMessages.length > 0 && (
           <div style={{ padding: 'var(--space-2) var(--space-3)', borderTop: '1px solid var(--border-panel)' }}>

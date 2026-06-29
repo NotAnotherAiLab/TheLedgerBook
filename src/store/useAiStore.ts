@@ -250,7 +250,10 @@ export const useAiStore = create<AiStore>((set, get) => ({
       if (memoryBlock) messages.push({ role: 'user', content: memoryBlock });
       messages.push({ role: 'user', content: message });
 
-      const response = await provider.chat(config, messages);
+      // Inject max tokens from depth setting
+      const depthTokens = { compact: 512, standard: 1536, deep: 3072 };
+      const configWithTokens = { ...config, maxTokens: depthTokens[depth] };
+      const response = await provider.chat(configWithTokens, messages);
 
       const assistantMsg: AiChatMessage = { id: crypto.randomUUID(), role: 'assistant', content: response, timestamp: new Date().toISOString() };
       set((s) => ({ chatMessages: [...s.chatMessages, assistantMsg], isLoading: false }));

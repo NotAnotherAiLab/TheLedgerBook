@@ -1,13 +1,81 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import '@/styles/hud-theme.css';
 import App from './App';
+import { useTradeStore } from '@/store/useTradeStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
+import { useAiStore, useAppSettingsStore } from '@/store/useAiStore';
+import { loadPersistedSettings, savePersistedSettings, loadWorkspaceMeta } from '@/utils/persistence';
+
+// ─── Startup: restore persisted state ───
+function HydrateStore() {
+  useEffect(() => {
+    void (async () => {
+      // Restore persisted safe settings
+      const persisted = await loadPersistedSettings();
+      if (persisted) {
+        // Restore AI provider config
+        const aiStore = useAiStore.getState();
+        aiStore.setProviderConfig({
+          baseUrl: persisted.providerBaseUrl,
+          model: persisted.providerModel,
+        });
+        if (persisted.selectedProvider) {
+          aiStore.setSelectedProvider(persisted.selectedProvider as Parameters<typeof aiStore.setSelectedProvider>[0]);
+        }
+
+        // Restore app settings
+        useAppSettingsStore.getState().setResponseDepth(persisted.responseDepth);
+        useAppSettingsStore.getState().setFullContext(persisted.useFullContext);
+
+        // Restore UI settings
+        useSettingsStore.getState().setGlowIntensity(persisted.glowIntensity);
+        useSettingsStore.getState().setRValue(persisted.rValue);
+      }
+
+      // Load workspace data from IndexedDB
+      const tradeStore = useTradeStore.getState();
+      await tradeStore.loadFromDB();
+
+      // Restore workspace metadata
+      const meta = await loadWorkspaceMeta();
+      if (meta) {
+        tradeStore.setWorkspaceMeta?.(meta);
+      }
+    })();
+  }, []);
+  return null;
+}
+
+// ─── Auto-save settings on change ───
+function AutoSaveSettings() {
+  useEffect(() => {
+    const unsub = useAiStore.subscribe(() => {
+      const ai = useAiStore.getState();
+      const app = useAppSettingsStore.getState();
+      const ui = useSettingsStore.getState();
+      savePersistedSettings({
+        selectedProvider: ai.selectedProvider,
+        providerBaseUrl: ai.providerConfig.baseUrl,
+        providerModel: ai.providerConfig.model,
+        responseDepth: app.responseDepth,
+        useFullContext: app.useFullContext,
+        glowIntensity: ui.glowIntensity,
+        rValue: ui.rValue,
+      });
+    });
+    return unsub;
+  }, []);
+  return null;
+}
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element not found');
 
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
+    <HydrateStore />
+    <AutoSaveSettings />
     <App />
   </React.StrictMode>,
 );

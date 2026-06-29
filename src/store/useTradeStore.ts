@@ -23,7 +23,7 @@ import {
   getAllTrades,
   getAllSessions,
 } from '@/db/queries';
-
+import type { WorkspaceMetadata } from '@/utils/persistence';
 interface TradeStore {
   // Data
   trades: TradeRecord[];
@@ -39,6 +39,7 @@ interface TradeStore {
   dateRangeEnd: Date | null;
   isLoading: boolean;
   lastImportedAt: Date | null;
+  workspaceMeta: WorkspaceMetadata | null;
 
   // Settings
   settings: AppSettings;
@@ -52,6 +53,7 @@ interface TradeStore {
   clearAllData: () => Promise<void>;
   setSelectedAssets: (assets: string[]) => void;
   setSelectedDay: (day: string | null) => void;
+  setWorkspaceMeta: (meta: WorkspaceMetadata) => void;
   setDateRange: (start: Date | null, end: Date | null) => void;
   updateSettings: (partial: Partial<AppSettings>) => void;
 
@@ -77,6 +79,7 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
   dateRangeEnd: null,
   isLoading: false,
   lastImportedAt: null,
+  workspaceMeta: null,
   settings: DEFAULT_SETTINGS,
   patternAlerts: [],
 
@@ -149,6 +152,7 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
       assetStats: {},
       dailyStats: [],
       lastImportedAt: null,
+  workspaceMeta: null,
       patternAlerts: [],
       selectedDay: null,
     });
@@ -171,6 +175,8 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
 
     return filtered;
   },
+
+  setWorkspaceMeta: (meta) => set({ workspaceMeta: meta }),
 
   getAssetStats: (asset) => {
     return get().assetStats[asset] ?? null;

@@ -1,4 +1,8 @@
 import type { AiProvider, GenericProviderConfig, AiProviderCapabilities } from './types';
+function getMaxTokens(config: GenericProviderConfig): number {
+  return (config as unknown as Record<string, unknown>).maxTokens as number ?? 1536;
+}
+
 
 export const openaiCompatibleProvider: AiProvider = {
   type: 'openai-compatible',
@@ -110,7 +114,7 @@ export const openaiCompatibleProvider: AiProvider = {
         model: config.model,
         messages,
         temperature: 0.7,
-        max_tokens: 512,
+        max_tokens: getMaxTokens(config),
       }),
       signal: AbortSignal.timeout(30000),
     });
