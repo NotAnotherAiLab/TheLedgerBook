@@ -86,6 +86,10 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
   importTrades: async (file: File) => {
     set({ isLoading: true });
     try {
+      // Clear existing data before import to prevent duplication
+      await clearAllData();
+      set({ trades: [], sessions: [], metrics: computePortfolioMetrics([]), dailyStats: [], assetStats: {}, patternAlerts: [] });
+
       const trades = await parseHyperliquidCSV(file);
       const sessions = buildSessions(trades);
       const metrics = computePortfolioMetrics(sessions);

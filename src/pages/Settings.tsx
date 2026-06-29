@@ -2,8 +2,9 @@ import { useState, useRef, useCallback } from 'react';
 import { Upload, Trash2 } from 'lucide-react';
 import { useTradeStore } from '@/store/useTradeStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import { useAiStore } from '@/store/useAiStore';
+import { useAiStore, useAppSettingsStore } from '@/store/useAiStore';
 import type { AiProviderType } from '@/ai/providers/types';
+import { forgetApiKey, type KeyPersistenceMode } from '@/ai/modelCatalog';
 import AiStatusBadge from '@/components/ai/AiStatusBadge';
 import { getTradeCount, getSessionCount } from '@/db/queries';
 
@@ -31,6 +32,9 @@ export default function Settings() {
   const providerConfig = useAiStore((s) => s.providerConfig);
   const setProviderConfig = useAiStore((s) => s.setProviderConfig);
   const connectionError = useAiStore((s) => s.connectionError);
+
+  const keyPersistenceMode = useAppSettingsStore((s) => s.keyPersistenceMode);
+  const setKeyPersistenceMode = useAppSettingsStore((s) => s.setKeyPersistenceMode);
 
   const [importError, setImportError] = useState<string | null>(null);
   const [dbCounts, setDbCounts] = useState<{ trades: number; sessions: number } | null>(null);
@@ -152,6 +156,36 @@ export default function Settings() {
                   <p className="text-dim" style={{ fontSize: 9, marginTop: 2 }}>
                     In-memory only — never saved. Do not use a high-privilege key. Prefer keys with spend caps.
                   </p>
+
+                  {/* Key Persistence Mode */}
+                  <div style={{ marginTop: 'var(--space-2)' }}>
+                    <label className="text-muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 4 }}>Key Persistence</label>
+                    <select
+                      value={keyPersistenceMode}
+                      onChange={(e) => setKeyPersistenceMode(e.target.value as KeyPersistenceMode)}
+                      style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface)', border: '1px solid var(--border-panel)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontFamily: 'var(--font-data)', fontSize: 13, outline: 'none' }}
+                    >
+                      <option value="memory">Memory only (cleared on refresh)</option>
+                      <option value="session">Session only (survives tab reload)</option>
+                      <option value="device">Remember on this device (30-day TTL)</option>
+                    </select>
+                    {providerConfig.apiKey && keyPersistenceMode !== 'memory' && (
+                      <p className="text-dim" style={{ fontSize: 9, marginTop: 2, color: 'var(--color-profit)' }}>
+                        Key {keyPersistenceMode === 'device' ? 'persisted on this device' : 'stored for this session'}
+                      </p>
+                    )}
+                    {providerConfig.apiKey && (
+                      <button className="hud-btn-ghost" onClick={() => { forgetApiKey(selectedProvider, providerConfig.baseUrl); setProviderConfig({ apiKey: undefined }); }}
+                        style={{ fontSize: 10, marginTop: 'var(--space-1)', color: 'var(--color-loss)' }}>
+                        Forget stored key
+                      </button>
+                    )}
+                    {keyPersistenceMode === 'device' && (
+                      <p className="text-dim" style={{ fontSize: 8, marginTop: 2, color: 'var(--color-warning)' }}>
+                        ⚠ Device storage is convenient but less secure. Use only low-privilege keys.
+                      </p>
+                    )}
+                  </div>
                 </div>
               </>
             )}
