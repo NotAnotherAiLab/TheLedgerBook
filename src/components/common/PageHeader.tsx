@@ -23,7 +23,7 @@ export default function PageHeader({
     >
       <div>
         <h2
-          className="font-display glow-text"
+          className="font-display glow-text hud-heading-scan"
           style={{
             fontSize: 18,
             letterSpacing: '0.06em',

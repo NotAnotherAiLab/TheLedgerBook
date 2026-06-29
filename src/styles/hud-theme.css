@@ -309,3 +309,134 @@ body {
 .animate-panel-enter {
   animation: panel-enter 200ms ease-out;
 }
+
+/* ──────────────────────────────────────────────
+   Cinematic FUI / HUD Effects System
+   ────────────────────────────────────────────── */
+
+/* Scanline drift */
+@keyframes hud-scan-drift {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(8px); }
+}
+
+/* Core pulse */
+@keyframes hud-pulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.3); }
+}
+
+/* Vertical sweep (for panels) */
+@keyframes hud-sweep-vertical {
+  0% { top: -2px; opacity: 0; }
+  10% { opacity: 0.3; }
+  90% { opacity: 0.3; }
+  100% { top: calc(100% - 2px); opacity: 0; }
+}
+
+/* Panel edge charge (hover activation) */
+@keyframes hud-edge-charge {
+  0% { border-color: var(--border-panel); }
+  50% { border-color: var(--accent-primary); }
+  100% { border-color: var(--border-panel); }
+}
+
+/* Breathing border for active panels */
+@keyframes hud-border-breathe {
+  0%, 100% { border-color: var(--border-panel); }
+  50% { border-color: var(--accent-primary-dim); }
+}
+
+/* Glow breathing */
+@keyframes hud-glow-breathe {
+  0%, 100% { box-shadow: 0 0 8px var(--accent-primary-glow); }
+  50% { box-shadow: 0 0 16px var(--accent-primary-glow); }
+}
+
+/* Text energy pulse (KPIs, headings) */
+@keyframes hud-text-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
+
+/* Row scan (tables) */
+@keyframes hud-row-scan {
+  0% { background: transparent; }
+  50% { background: var(--accent-primary-glow); }
+  100% { background: transparent; }
+}
+
+/* Fade in + slide up */
+@keyframes hud-reveal {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Panel FX classes ─── */
+
+.hud-panel-fx {
+  position: relative;
+  transition: border-color 300ms ease;
+}
+.hud-panel-fx:hover {
+  border-color: var(--accent-primary-dim);
+}
+.hud-panel-fx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 0%, var(--accent-primary-glow), transparent 60%);
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+.hud-panel-fx:hover::before {
+  opacity: 0.3;
+}
+
+/* KPI value pulse */
+.kpi-value-glow {
+  animation: hud-text-pulse 3s ease-in-out infinite;
+}
+
+/* Chart line glow */
+.chart-glow-line {
+  filter: drop-shadow(0 0 3px var(--accent-primary));
+}
+
+/* Section heading with scan pass */
+.hud-heading-scan {
+  position: relative;
+}
+.hud-heading-scan::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+  opacity: 0.4;
+  animation: hud-pulse 4s ease-in-out infinite;
+}
+
+/* Table row hover effect */
+.hud-table-row:hover {
+  animation: hud-row-scan 1s ease;
+}
+
+/* Data reveal animation */
+.hud-reveal {
+  animation: hud-reveal 250ms ease-out;
+}
+
+/* ─── Reduced motion ─── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+

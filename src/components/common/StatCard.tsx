@@ -48,7 +48,7 @@ export default function StatCard({
           {tag && <Tag tone={tagTone} size="sm">{tag}</Tag>}
         </div>
         <div
-          className="font-display"
+          className="font-display kpi-value-glow"
           style={{ fontSize: 22, color: toneColor }}
         >
           {value}
