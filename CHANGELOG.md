@@ -10,6 +10,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Add auto-changelog script and post-commit hook for main branch
 
 ### Fixed
+- Convert beam scan to GPU-composited transform, soften reduced-motion rule
+- Resolve Windows/Brave browser console errors and visual issues
 - Correct PnL calculation, position tracking, and raw fill handling
 
 ## [1.0.0] — 2026-06-29
