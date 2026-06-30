@@ -28,7 +28,7 @@ export function buildSessions(trades: TradeRecord[]): TradeSession[] {
     let sessionTrades: TradeRecord[] = [];
     let sessionOpenTime: Date | null = null;
 
-    const finalizeSession = () => {
+    const finalizeSession = (closeTime: Date | null) => {
       if (sessionTrades.length === 0) return;
 
       const lastTrade = sessionTrades[sessionTrades.length - 1];
@@ -60,13 +60,12 @@ export function buildSessions(trades: TradeRecord[]): TradeSession[] {
       }
       const closePrice = exitSize > 0 ? exitNotional / exitSize : lastTrade.price;
 
-      // closedPnl from Hyperliquid CSV already includes fees — sum is net PnL
+      // Sum closedPnl across all session trades (Hyperliquid closedPnl is net of fees)
       const netPnl = sessionTrades.reduce((sum, t) => sum + t.closedPnl, 0);
       const totalFees = sessionTrades.reduce((sum, t) => sum + Math.abs(t.fee), 0);
       const grossPnl = netPnl + totalFees; // reconstruct gross by adding fees back
 
       const openTime = sessionOpenTime ?? firstTrade.timestamp;
-      const closeTime = runningPosition === 0 ? lastTrade.timestamp : null;
       const duration = closeTime
         ? closeTime.getTime() - openTime.getTime()
         : 0;
@@ -107,9 +106,6 @@ export function buildSessions(trades: TradeRecord[]): TradeSession[] {
     };
 
     for (const trade of assetTrades) {
-      // Skip raw Buy/Sell fills — execution detail already captured by position-format trades
-      if (trade.isRawFill) continue;
-
       const prevPosition = runningPosition;
       // Long: Open adds, Close subtracts.  Short: Open subtracts, Close adds.
       const delta = trade.isLong ? trade.size : -trade.size;
@@ -128,22 +124,28 @@ export function buildSessions(trades: TradeRecord[]): TradeSession[] {
       const flipped = prevPosition > 0 && runningPosition < 0 || prevPosition < 0 && runningPosition > 0;
 
       if (wasNonZero && (isNowZero || flipped)) {
-        finalizeSession();
+        // Session closed — either position hit zero or flipped direction.
+        // closeTime = last trade timestamp (session DID close, not left open)
+        finalizeSession(trade.timestamp);
         sessionTrades = [];
         sessionOpenTime = null;
 
-        // If position flipped, carry the remainder into new session
+        // If position flipped, carry the remainder into new session.
+        // The trade that caused the flip is already in the old session
+        // (its closedPnl belongs there). The new session starts fresh —
+        // runningPosition already reflects the residual position.
         if (flipped && Math.abs(runningPosition) > 1e-8) {
           sessionOpenTime = trade.timestamp;
-          // The last trade that caused the flip belongs to the new session
-          sessionTrades.push(trade);
+          // Do NOT push the flip trade into the new session — it's already
+          // in the old session. The new session starts with the residual
+          // position and the next trade in the CSV.
         }
       }
     }
 
-    // Finalize any remaining session
+    // Finalize any remaining (truly open) session
     if (sessionTrades.length > 0) {
-      finalizeSession();
+      finalizeSession(null);
     }
   }
 

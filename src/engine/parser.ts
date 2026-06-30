@@ -147,9 +147,9 @@ export function parseHyperliquidCSV(file: File): Promise<TradeRecord[]> {
 
             const rawDir = getField(row, 'dir');
             const direction = normalizeDirection(rawDir);
-            const isRawFill =
-              rawDir.toLowerCase() === 'buy' ||
-              rawDir.toLowerCase() === 'sell';
+            // Hyperliquid uses Buy/Sell format for long positions (not raw fills — these ARE the trade records).
+            // Do NOT flag them as skippable raw fills; they carry the canonical PnL data.
+            const isRawFill = false;
 
             const rawSide = getField(row, 'side');
             const side = normalizeSide(rawDir, rawSide);
@@ -181,7 +181,8 @@ export function parseHyperliquidCSV(file: File): Promise<TradeRecord[]> {
             const isClosing = direction.includes('Close');
             const isLong = direction.includes('Long');
             const isShort = direction.includes('Short');
-            // closedPnl from Hyperliquid CSV already includes fees — don't subtract again
+            // Hyperliquid's closedPnl already includes fees — no additional fee adjustment needed
+            // NOTE: closedPnl is net-of-fees from Hyperliquid. Do NOT subtract fee again.
             const netPnl = closedPnl;
 
             trades.push({

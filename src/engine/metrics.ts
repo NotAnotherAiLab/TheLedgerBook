@@ -15,9 +15,9 @@ export function computePortfolioMetrics(
   const losingSessions = closed.filter((s) => s.netPnl < 0).length;
   const winRate = totalSessions > 0 ? winningSessions / totalSessions : 0;
 
-  const totalNetPnl = closed.reduce((sum, s) => sum + s.netPnl, 0);
-  const totalGrossPnl = closed.reduce((sum, s) => sum + s.grossPnl, 0);
-  const totalFees = closed.reduce((sum, s) => sum + s.totalFees, 0);
+  const totalNetPnl = sessions.reduce((sum, s) => sum + s.netPnl, 0);
+  const totalGrossPnl = sessions.reduce((sum, s) => sum + s.grossPnl, 0);
+  const totalFees = sessions.reduce((sum, s) => sum + s.totalFees, 0);
 
   // Profit factor
   const grossProfit = closed
@@ -72,9 +72,12 @@ export function computePortfolioMetrics(
     }
   }
 
-  // Equity curve and drawdown
+  // Equity curve and drawdown — use ALL sessions (open sessions have realized PnL too)
+  const allSorted = [...sessions].sort(
+    (a, b) => a.openTime.getTime() - b.openTime.getTime(),
+  );
   const dailyMap = new Map<string, number>();
-  for (const s of chronological) {
+  for (const s of allSorted) {
     const date = s.openTime.toISOString().slice(0, 10);
     dailyMap.set(date, (dailyMap.get(date) ?? 0) + s.netPnl);
   }
@@ -163,7 +166,7 @@ export function computeAssetStats(
   const wins = closed.filter((s) => s.netPnl > 0);
   const winRate = closed.length > 0 ? wins.length / closed.length : 0;
 
-  const totalNetPnl = closed.reduce((sum, s) => sum + s.netPnl, 0);
+  const totalNetPnl = sessions.reduce((sum, s) => sum + s.netPnl, 0);
   const avgNetPnl = closed.length > 0 ? totalNetPnl / closed.length : 0;
 
   const grossProfit = wins.reduce((sum, s) => sum + s.netPnl, 0);
@@ -181,7 +184,7 @@ export function computeAssetStats(
     ? shorts.filter((s) => s.netPnl > 0).length / shorts.length
     : 0;
 
-  const totalFees = closed.reduce((sum, s) => sum + s.totalFees, 0);
+  const totalFees = sessions.reduce((sum, s) => sum + s.totalFees, 0);
 
   return {
     asset,

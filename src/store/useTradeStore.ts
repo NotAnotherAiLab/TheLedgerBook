@@ -140,6 +140,11 @@ export const useTradeStore = create<TradeStore>((set, get) => ({
           const assetSessions = sessions.filter((s) => s.asset === asset);
           assetStats[asset] = computeAssetStats(assetSessions, asset);
         }
+        // Apply R-value to sessions (same as importTrades)
+        const rValue = get().settings.rValue;
+        for (const s of sessions) {
+          s.rMultiple = rValue > 0 ? s.netPnl / rValue : 0;
+        }
         set({ trades, sessions, metrics, assetStats, dailyStats });
       }
     } catch {
