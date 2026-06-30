@@ -444,6 +444,7 @@ body {
 
 .nav-beam-item {
   position: relative;
+  display: block;
   overflow: hidden;
 }
 .nav-beam-item::before {

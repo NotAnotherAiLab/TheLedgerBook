@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Fragment } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -341,9 +341,8 @@ export default function SessionsTable({
               const session = row.original;
               const isExpanded = expanded.has(session.sessionId);
               return (
-                <>
+                <Fragment key={row.id}>
                   <tr
-                    key={row.id}
                     onClick={() => {
                       toggleExpand(session.sessionId);
                       onRowClick?.(session);
@@ -498,7 +497,7 @@ export default function SessionsTable({
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               );
             })}
           </tbody>
