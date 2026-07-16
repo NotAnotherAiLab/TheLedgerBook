@@ -10,6 +10,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Add auto-changelog script and post-commit hook for main branch
 
 ### Fixed
+- Lock dev server to port 5173 with strictPort: true
+- Correct PnL calculation — include all trade formats, close flipped sessions, count open-session PnL
 - Convert beam scan to GPU-composited transform, soften reduced-motion rule
 - Resolve Windows/Brave browser console errors and visual issues
 - Correct PnL calculation, position tracking, and raw fill handling
